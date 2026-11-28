@@ -409,6 +409,7 @@ a.btn.wa{background:#1F7A4D;border-color:#1F7A4D;color:#fff}
       </div>
       <label style="flex:1 1 120px">Unidades mínimas<input id="eMin" type="number" min="0"></label>
     </div>
+    <label id="eNuevoFila" style="flex-direction:row;align-items:center;gap:8px;display:flex"><input id="eNuevo" type="checkbox" style="width:auto;margin:0"> Mostrar como <b>Nuevo</b> en el catálogo (7 días, sale de primero)</label>
     <div class="row" style="justify-content:flex-end">
       <button class="btn" type="button" id="eCancelar">Cancelar</button>
       <button class="btn dark" type="button" id="eGuardar">Guardar cambios</button>
@@ -711,11 +712,13 @@ function prevFoto(src){
   if(src){ const im = document.createElement('img'); im.src = src; im.alt = ''; el.appendChild(im); }
   else el.textContent = ($('eNombre').value || editP.nombre || '?').charAt(0);
 }
+const esNuevo = p => !!p.nuevo_desde && (Date.now() - new Date(p.nuevo_desde).getTime()) < 7*864e5;
 function abrirEditor(p){
   editP = p; editBlob = null; editQuitar = false;
   if(editUrl){ URL.revokeObjectURL(editUrl); editUrl = null; }
   $('eNombre').value = p.nombre; $('eMarca').value = p.marca || '';
   $('eProv').value = p.proveedor || ''; $('eMin').value = p.stock_minimo ?? 3;
+  $('eNuevoFila').style.display = ('nuevo_desde' in p) ? 'flex' : 'none'; $('eNuevo').checked = esNuevo(p);
   const cats = CATEGORIAS.includes(p.categoria) ? CATEGORIAS : [...CATEGORIAS, p.categoria];
   $('eCat').innerHTML = cats.map(c => '<option>'+esc(c)+'</option>').join(''); $('eCat').value = p.categoria;
   $('eFile').value = ''; prevFoto(p.foto);
@@ -743,6 +746,7 @@ async function guardarEdicion(){
   const p = editP; if(!p) return;
   const upd = { nombre:$('eNombre').value.trim(), marca:$('eMarca').value.trim() || null, categoria:$('eCat').value, actualizado:new Date().toISOString() };
   if('stock_minimo' in p){ upd.proveedor = $('eProv').value.trim() || null; const mn = parseInt($('eMin').value, 10); upd.stock_minimo = Number.isFinite(mn) && mn >= 0 ? mn : 3; }
+  if('nuevo_desde' in p && $('eNuevo').checked !== esNuevo(p)) upd.nuevo_desde = $('eNuevo').checked ? new Date().toISOString() : null;
   if(!upd.nombre) return toast('El nombre no puede quedar vacío', true);
   const btn = $('eGuardar'); btn.disabled = true; btn.textContent = 'Guardando…';
   try {
