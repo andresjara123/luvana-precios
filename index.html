@@ -170,6 +170,17 @@ main{max-width:1000px;margin:0 auto;padding:14px 12px 120px}
 .cart .vacio{text-align:center;padding:50px 10px;color:#6d5f5f}
 .cart .vacio b{display:block;font-family:'Cormorant Garamond',serif;font-size:26px;color:var(--ink);margin-bottom:6px}
 .cart .vacio button{margin-top:16px;min-height:44px;padding:0 22px;border-radius:22px;border:0;background:var(--ink);color:var(--ivory);font:inherit;font-weight:600;cursor:pointer}
+.cart .conf{background:#fff;border:1.5px solid var(--gold);border-radius:16px;padding:14px;margin:10px 0 4px;text-align:center;box-shadow:0 6px 18px rgba(191,136,107,.18)}
+.cart .conf b{display:block;font-family:'Cormorant Garamond',Georgia,serif;font-size:24px;margin-bottom:2px}
+.cart .conf p{margin:0 0 12px;font-size:13px;color:#6d5f5f}
+.cart .conf .bt{display:grid;gap:8px}
+.cart .conf button{min-height:44px;border-radius:22px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.cart .conf .si{background:var(--ink);color:var(--ivory);border:0}
+.cart .conf .no{background:transparent;color:var(--ink);border:1px solid var(--ink)}
+.cart .gracias{text-align:center;padding:50px 10px;color:#6d5f5f}
+.cart .gracias b{display:block;font-family:'Cormorant Garamond',serif;font-size:28px;color:var(--ink);margin-bottom:6px}
+.cart .gracias button{margin-top:16px;min-height:44px;padding:0 22px;border-radius:22px;border:0;background:var(--ink);color:var(--ivory);font:inherit;font-weight:600;cursor:pointer}
+.cart [hidden]{display:none!important}
 .cart .nota{font-size:12px;color:#6d5f5f;text-align:center;margin:0}
 .lb{position:fixed;inset:0;background:rgba(47,40,40,.88);display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:20px;z-index:20}
 .lb.open{display:flex}
@@ -276,6 +287,7 @@ footer .b{font-family:'Cormorant Garamond',Georgia,serif;font-size:20px;color:va
   <div class="sheet">
     <div class="ch"><h2 id="cartT">Tu carrito<small id="cartN"></small></h2><button type="button" class="round" id="cartClose" aria-label="Cerrar carrito"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="cb">
+      <div class="conf" id="cartConf" hidden><b>¿Ya enviaste tu pedido? 💕</b><p>Si ya lo enviaste por WhatsApp, vaciamos el carrito para tu próxima compra.</p><div class="bt"><button type="button" class="si" id="confSi">Sí, vaciar carrito</button><button type="button" class="no" id="confNo">No, seguir con mi pedido</button></div></div>
       <div id="cartList"></div>
       <div class="datos" id="cartDatos">
         <label><span>Tu nombre <span style="font-weight:400;color:#6d5f5f">(opcional)</span></span><input id="cNombre" autocomplete="name" maxlength="60"></label>
@@ -351,7 +363,7 @@ function render(){
   });
 }
 function change(k, d){
-  const p = byKey(k); if(!p) return;
+  const p = byKey(k); if(!p) return; graciasPedido = false;
   const n = (cart[k]||0) + d;
   if(n <= 0) delete cart[k]; else cart[k] = Math.min(n, Math.max(p.u, 1));
   guardarCart();
@@ -387,7 +399,9 @@ function renderBar(){
     l.querySelector('.rm').setAttribute('aria-label','Quitar '+p.n);
     list.appendChild(l);
   });
-  if(!n) list.innerHTML = '<div class="vacio"><b>Tu carrito está vacío</b>Agrega productos con el botón Agregar.<br><button type="button" id="irProd">Ver productos</button></div>';
+  $('cartConf').hidden = !(n && pedidoEnviado());
+  if(!n && graciasPedido){ list.innerHTML = '<div class="gracias"><b>¡Gracias por tu pedido!</b>Te responderemos pronto por WhatsApp para confirmar disponibilidad y entrega.<br><button type="button" id="irProd">Seguir viendo productos</button></div>'; }
+  else if(!n) list.innerHTML = '<div class="vacio"><b>Tu carrito está vacío</b>Agrega productos con el botón Agregar.<br><button type="button" id="irProd">Ver productos</button></div>';
   if(!n && $('irProd')) $('irProd').onclick = () => { cerrarCarrito(); document.getElementById('productos').scrollIntoView({behavior:'smooth'}); };
   $('cartDatos').hidden = $('cartFoot').hidden = !n;
   $('bar').classList.toggle('show', n>0 && !$('cart').classList.contains('open'));
@@ -402,10 +416,19 @@ function actualizarWa(){
   const num = String((window.LUVANA_CONFIG||{}).whatsapp||'').replace(/\D/g,'');
   $('waBtn').href = 'https://wa.me/' + num + '?text=' + encodeURIComponent(msg());
 }
+// ---------- después de enviar por WhatsApp: preguntar si ya lo envió
+let graciasPedido = false;
+const pedidoEnviado = () => { try { return !!localStorage.getItem('luvana-enviado'); } catch(e){ return false; } };
+function marcarEnviado(v){ try { v ? localStorage.setItem('luvana-enviado', String(Date.now())) : localStorage.removeItem('luvana-enviado'); } catch(e){} }
+$('waBtn').addEventListener('click', () => { if(Object.keys(cart).length) marcarEnviado(true); });
+$('confSi').onclick = () => { marcarEnviado(false); cart = {}; guardarCart(); try { localStorage.removeItem('luvana-cNota'); } catch(e){} $('cNota').value = ''; graciasPedido = true; render(); renderBar(); };
+$('confNo').onclick = () => { marcarEnviado(false); renderBar(); };
+function preguntarSiEnvio(){ if(pedidoEnviado() && Object.keys(cart).length){ if($('cart').classList.contains('open')) renderBar(); else abrirCarrito(); } }
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') preguntarSiEnvio(); });
 function guardarCart(){ try { localStorage.setItem('luvana-cart', JSON.stringify(cart)); } catch(e){} }
 let cartVolver = null;
 function abrirCarrito(){ cartVolver = document.activeElement; $('cart').classList.add('open'); document.body.style.overflow='hidden'; renderBar(); $('cartClose').focus(); }
-function cerrarCarrito(){ $('cart').classList.remove('open'); document.body.style.overflow=''; renderBar(); if(cartVolver && cartVolver.focus) cartVolver.focus(); }
+function cerrarCarrito(){ graciasPedido = false; $('cart').classList.remove('open'); document.body.style.overflow=''; renderBar(); if(cartVolver && cartVolver.focus) cartVolver.focus(); }
 $('cartBtn').onclick = abrirCarrito; $('verCarrito').onclick = abrirCarrito;
 $('cartClose').onclick = cerrarCarrito; $('cartBg').onclick = cerrarCarrito; $('seguir').onclick = cerrarCarrito;
 $('vaciar').onclick = () => { if(!confirm('¿Vaciar el carrito?')) return; cart = {}; guardarCart(); render(); renderBar(); };
@@ -487,7 +510,7 @@ const DESTACADOS = [['h1', p => /brocha/.test(norm(p.n))], ['h2', p => /niacinam
 function renderHero(){
   DESTACADOS.forEach(([id, ok]) => { const p = P.find(x => x.f && ok(x)); const im = $(id); if(p){ im.src = p.f; im.alt = p.n; } });
 }
-function start(){ try { cart = JSON.parse(localStorage.getItem('luvana-cart')||'{}')||{}; } catch(e){ cart={}; } renderCats(); render(); renderBar(); renderHero(); }
+function start(){ try { cart = JSON.parse(localStorage.getItem('luvana-cart')||'{}')||{}; } catch(e){ cart={}; } renderCats(); render(); renderBar(); renderHero(); preguntarSiEnvio(); }
 start();
 // Productos, precios y disponibilidad en vivo desde Supabase (vista sin costos).
 (async () => {
