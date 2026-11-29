@@ -425,6 +425,8 @@ $('confSi').onclick = () => { marcarEnviado(false); cart = {}; guardarCart(); tr
 $('confNo').onclick = () => { marcarEnviado(false); renderBar(); };
 function preguntarSiEnvio(){ if(pedidoEnviado() && Object.keys(cart).length){ if($('cart').classList.contains('open')) renderBar(); else abrirCarrito(); } }
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') preguntarSiEnvio(); });
+window.addEventListener('pageshow', e => { if(e.persisted) preguntarSiEnvio(); });
+window.addEventListener('focus', preguntarSiEnvio);
 function guardarCart(){ try { localStorage.setItem('luvana-cart', JSON.stringify(cart)); } catch(e){} }
 let cartVolver = null;
 function abrirCarrito(){ cartVolver = document.activeElement; $('cart').classList.add('open'); document.body.style.overflow='hidden'; renderBar(); $('cartClose').focus(); }
