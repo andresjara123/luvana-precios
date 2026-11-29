@@ -129,11 +129,48 @@ main{max-width:1000px;margin:0 auto;padding:14px 12px 120px}
 .bar .btns{display:flex;gap:8px}
 .bar .see{min-height:42px;padding:0 14px;border-radius:21px;border:1px solid var(--ivory);background:transparent;color:var(--ivory);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .wa{min-height:42px;padding:0 16px;border-radius:21px;background:var(--wa);color:#fff;text-decoration:none;font-weight:600;font-size:14px;display:inline-flex;align-items:center;white-space:nowrap}
-.panel{display:none;max-height:42vh;overflow:auto;margin-bottom:10px}
-.panel.open{display:block}
-.pline{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;border-bottom:1px solid #4A3E3E;padding:8px 0}
-.pline .q{display:flex;align-items:center;gap:8px;white-space:nowrap}
-.pline button{width:30px;height:30px;border-radius:15px;border:1px solid var(--ivory);background:transparent;color:var(--ivory);font-size:15px;cursor:pointer}
+.cartBtn{position:relative}
+.cartBtn .cnt{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--gold);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid var(--ivory)}
+.cartBtn .cnt[hidden]{display:none}
+.cart{position:fixed;inset:0;z-index:30;display:none}
+.cart.open{display:block}
+.cart .bg{position:absolute;inset:0;background:rgba(47,40,40,.55)}
+.cart .sheet{position:absolute;top:0;right:0;bottom:0;width:100%;max-width:440px;background:var(--ivory);display:flex;flex-direction:column;box-shadow:-10px 0 30px rgba(47,40,40,.25);animation:cartIn .22s ease-out}
+@keyframes cartIn{from{transform:translateX(40px);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.cart .sheet{animation:none}}
+.cart .ch{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.cart .ch h2{margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-size:28px;font-weight:600}
+.cart .ch h2 small{font-family:Montserrat,Arial,sans-serif;font-size:13px;font-weight:600;color:var(--goldText);margin-left:6px}
+.cart .cb{flex:1;overflow:auto;padding:6px 16px 12px}
+.cline{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.cline .th{width:64px;height:64px;border-radius:12px;background:var(--blush);overflow:hidden;display:flex;align-items:center;justify-content:center;font-family:'Cormorant Garamond',serif;font-size:28px;color:var(--goldText)}
+.cline .th img{width:100%;height:100%;object-fit:cover;display:block}
+.cline .cm{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--goldText);font-weight:600}
+.cline .cn{font-weight:600;font-size:14.5px;line-height:1.25;margin:1px 0 2px}
+.cline .cu{font-size:12.5px;color:#6d5f5f}
+.cline .crow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.cline .stepper{min-height:36px;min-width:112px;gap:6px}
+.cline .stepper button{width:30px;height:30px}
+.cline .stepper button:disabled{opacity:.35;cursor:default}
+.cline .ct{font-weight:700;font-size:15px;white-space:nowrap}
+.cline .rm{background:none;border:0;padding:6px 0 0;color:var(--goldText);font:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer}
+.cline .lim{font-size:11.5px;color:var(--goldText);margin-top:4px}
+.cart .datos{display:grid;gap:10px;margin-top:14px}
+.cart .datos label{display:grid;gap:4px;font-size:12.5px;font-weight:600}
+.cart .datos input{min-height:42px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font:inherit;font-size:14px;background:#fff;color:var(--ink)}
+.cart .datos input:focus{outline:2px solid var(--gold);outline-offset:1px}
+.cart .cf{border-top:1px solid var(--line);padding:12px 16px calc(14px + env(safe-area-inset-bottom));background:#fff;display:grid;gap:10px}
+.cart .ctot{display:flex;justify-content:space-between;align-items:baseline}
+.cart .ctot span{font-size:13px;color:#6d5f5f}
+.cart .ctot b{font-size:22px}
+.cart .send{min-height:50px;border-radius:25px;background:var(--wa);color:#fff;text-decoration:none;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px}
+.cart .links{display:flex;justify-content:space-between;gap:10px}
+.cart .links button{background:none;border:0;padding:8px 0;font:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;text-decoration:underline}
+.cart .links .vac{color:var(--goldText)}
+.cart .vacio{text-align:center;padding:50px 10px;color:#6d5f5f}
+.cart .vacio b{display:block;font-family:'Cormorant Garamond',serif;font-size:26px;color:var(--ink);margin-bottom:6px}
+.cart .vacio button{margin-top:16px;min-height:44px;padding:0 22px;border-radius:22px;border:0;background:var(--ink);color:var(--ivory);font:inherit;font-weight:600;cursor:pointer}
+.cart .nota{font-size:12px;color:#6d5f5f;text-align:center;margin:0}
 .lb{position:fixed;inset:0;background:rgba(47,40,40,.88);display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:20px;z-index:20}
 .lb.open{display:flex}
 .lb img{max-width:min(92vw,560px);max-height:70vh;border-radius:16px;background:#fff}
@@ -158,6 +195,7 @@ footer .b{font-family:'Cormorant Garamond',Georgia,serif;font-size:20px;color:va
   <a class="logo" href="#" aria-label="LUVANA Beauty &amp; Care, inicio"><img src="img/logo.png?v=2" alt="LUVANA Beauty &amp; Care"></a>
   <nav class="dnav" aria-label="Menú principal"><a href="#productos">PRODUCTOS</a><a href="#como">CÓMO PEDIR</a><a href="#contacto">CONTACTO</a></nav>
   <div class="acts">
+    <button type="button" class="round cartBtn" id="cartBtn" aria-label="Ver carrito" aria-controls="cart"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg><span class="cnt" id="cartCnt" hidden>0</span></button>
     <a class="round wa2 waLink" href="#" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7L4 20Z"/></svg></a>
     <button type="button" class="round burger" id="menuBtn" aria-label="Abrir menú" aria-expanded="false" aria-controls="menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </div>
@@ -208,7 +246,7 @@ footer .b{font-family:'Cormorant Garamond',Georgia,serif;font-size:20px;color:va
     <section class="box" id="como">
       <h2>Cómo pedir</h2>
       <div class="step"><i>1</i><div><b>Elige</b> tus productos con el botón Agregar.</div></div>
-      <div class="step"><i>2</i><div><b>Toca "Pedir por WhatsApp":</b> el pedido llega listo con el total.</div></div>
+      <div class="step"><i>2</i><div><b>Abre el carrito</b> y toca "Enviar pedido por WhatsApp": el pedido llega listo con el total.</div></div>
       <div class="step"><i>3</i><div><b>Te confirmamos</b> disponibilidad y entrega.</div></div>
       <div class="step"><i>4</i><div><b>Paga por transferencia</b> y envíanos el comprobante por WhatsApp.</div></div>
       <div class="pagos">
@@ -228,15 +266,30 @@ footer .b{font-family:'Cormorant Garamond',Georgia,serif;font-size:20px;color:va
 <script>document.querySelectorAll('.anio').forEach(e => e.textContent = new Date().getFullYear());</script>
 </main>
 <div class="bar" id="bar"><div class="in">
-  <div class="panel" id="panel"></div>
   <div class="row">
     <div class="tot"><small id="nsel"></small><b id="total">$0</b></div>
-    <div class="btns">
-      <button class="see" id="toggleP" type="button">Ver pedido</button>
-      <a class="wa" id="waBtn" href="#" target="_blank" rel="noopener">Pedir por WhatsApp</a>
-    </div>
+    <button class="wa" id="verCarrito" type="button" style="border:0;cursor:pointer;font:inherit;font-weight:600;gap:8px"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>Ver carrito</button>
   </div>
 </div></div>
+<div class="cart" id="cart" role="dialog" aria-modal="true" aria-labelledby="cartT">
+  <div class="bg" id="cartBg"></div>
+  <div class="sheet">
+    <div class="ch"><h2 id="cartT">Tu carrito<small id="cartN"></small></h2><button type="button" class="round" id="cartClose" aria-label="Cerrar carrito"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="cb">
+      <div id="cartList"></div>
+      <div class="datos" id="cartDatos">
+        <label><span>Tu nombre <span style="font-weight:400;color:#6d5f5f">(opcional)</span></span><input id="cNombre" autocomplete="name" maxlength="60"></label>
+        <label><span>Nota para el pedido <span style="font-weight:400;color:#6d5f5f">(opcional)</span></span><input id="cNota" maxlength="160" placeholder="Barrio, tono, color, hora de entrega…"></label>
+      </div>
+    </div>
+    <div class="cf" id="cartFoot">
+      <div class="ctot"><span>Total</span><b id="cartTot">$0</b></div>
+      <a class="send" id="waBtn" href="#" target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7L4 20Z"/></svg>Enviar pedido por WhatsApp</a>
+      <p class="nota">Te confirmamos disponibilidad y entrega por WhatsApp.</p>
+      <div class="links"><button type="button" id="seguir">Seguir comprando</button><button type="button" class="vac" id="vaciar">Vaciar carrito</button></div>
+    </div>
+  </div>
+</div>
 <button type="button" class="totop" id="totop" aria-label="Volver arriba"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
 <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Fotos del producto"><div class="stage" id="lbStage"><img id="lbImg" alt=""><button type="button" class="nav prev" id="lbPrev" aria-label="Foto anterior"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><button type="button" class="nav next" id="lbNext" aria-label="Foto siguiente"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button></div><div class="lbdots" id="lbDots"></div><p id="lbCap"></p><button type="button" id="lbClose">Cerrar</button></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -301,33 +354,64 @@ function change(k, d){
   const p = byKey(k); if(!p) return;
   const n = (cart[k]||0) + d;
   if(n <= 0) delete cart[k]; else cart[k] = Math.min(n, Math.max(p.u, 1));
-  try { localStorage.setItem('luvana-cart', JSON.stringify(cart)); } catch(e){}
+  guardarCart();
   render(); renderBar();
 }
 function msg(){
   let t = '¡Hola LUVANA! Quiero hacer este pedido:\n\n', tot = 0;
   Object.keys(cart).forEach(k => { const p=byKey(k), q=cart[k]; if(!p) return; tot += p.p*q; t += '• ' + p.n + (p.m?' ('+p.m+')':'') + (q>1?' x'+q:'') + ' — ' + fmt(p.p*q) + '\n'; });
-  return t + '\nTotal: ' + fmt(tot);
+  t += '\nTotal: ' + fmt(tot);
+  const nom = ($('cNombre')||{}).value, nota = ($('cNota')||{}).value;
+  if(nom && nom.trim()) t += '\nNombre: ' + nom.trim();
+  if(nota && nota.trim()) t += '\nNota: ' + nota.trim();
+  return t;
 }
 function renderBar(){
   Object.keys(cart).forEach(k => { if(!byKey(k)) delete cart[k]; });
   const ks = Object.keys(cart); let n=0, tot=0;
-  const panel = $('panel'); panel.innerHTML = '';
+  const list = $('cartList'); list.innerHTML = '';
   ks.forEach(k => { const p=byKey(k), q=cart[k]; n+=q; tot+=p.p*q;
-    const l=document.createElement('div'); l.className='pline';
-    l.innerHTML='<span class="pn"></span><span class="q"><button type="button" class="m" aria-label="Quitar uno">−</button><span class="qv"></span><button type="button" class="pl" aria-label="Agregar uno">+</button><span class="pt"></span></span>';
-    l.querySelector('.pn').textContent=p.n; l.querySelector('.qv').textContent=q; l.querySelector('.pt').textContent=fmt(p.p*q);
-    l.querySelector('.m').onclick=()=>change(k,-1); l.querySelector('.pl').onclick=()=>change(k,1);
-    panel.appendChild(l);
+    const l=document.createElement('div'); l.className='cline';
+    l.innerHTML='<div class="th"></div><div><div class="cm"></div><div class="cn"></div><div class="cu"></div>'
+      + '<div class="crow"><div class="stepper"><button type="button" class="m" aria-label="Quitar uno">−</button><span></span><button type="button" class="pl" aria-label="Agregar uno">+</button></div><b class="ct"></b></div>'
+      + '<button type="button" class="rm">Quitar</button></div>';
+    const th=l.querySelector('.th');
+    if(p.f){ const im=document.createElement('img'); im.src=p.f; im.alt=''; im.loading='lazy'; th.appendChild(im); } else th.textContent=p.n.charAt(0);
+    l.querySelector('.cm').textContent=p.m; l.querySelector('.cn').textContent=p.n;
+    l.querySelector('.cu').textContent=fmt(p.p)+' c/u';
+    l.querySelector('.stepper span').textContent=q; l.querySelector('.ct').textContent=fmt(p.p*q);
+    l.querySelector('.m').onclick=()=>change(k,-1);
+    const pl=l.querySelector('.pl'); pl.onclick=()=>change(k,1);
+    if(q >= p.u){ pl.disabled=true; const w=document.createElement('div'); w.className='lim'; w.textContent = p.u===1 ? 'Es la última unidad' : 'Solo hay ' + p.u + ' unidades'; l.lastChild.insertBefore(w, l.querySelector('.rm')); }
+    l.querySelector('.rm').onclick=()=>{ delete cart[k]; guardarCart(); render(); renderBar(); };
+    l.querySelector('.rm').setAttribute('aria-label','Quitar '+p.n);
+    list.appendChild(l);
   });
-  $('bar').classList.toggle('show', n>0);
-  if(!n){ panel.classList.remove('open'); $('toggleP').textContent='Ver pedido'; }
+  if(!n) list.innerHTML = '<div class="vacio"><b>Tu carrito está vacío</b>Agrega productos con el botón Agregar.<br><button type="button" id="irProd">Ver productos</button></div>';
+  if(!n && $('irProd')) $('irProd').onclick = () => { cerrarCarrito(); document.getElementById('productos').scrollIntoView({behavior:'smooth'}); };
+  $('cartDatos').hidden = $('cartFoot').hidden = !n;
+  $('bar').classList.toggle('show', n>0 && !$('cart').classList.contains('open'));
   $('nsel').textContent = n + (n===1?' producto':' productos');
-  $('total').textContent = fmt(tot);
+  $('total').textContent = $('cartTot').textContent = fmt(tot);
+  $('cartN').textContent = n ? '(' + n + ')' : '';
+  $('cartCnt').hidden = !n; $('cartCnt').textContent = n > 99 ? '99+' : n;
+  $('cartBtn').setAttribute('aria-label', n ? 'Ver carrito, ' + n + (n===1?' producto':' productos') : 'Ver carrito');
+  actualizarWa();
+}
+function actualizarWa(){
   const num = String((window.LUVANA_CONFIG||{}).whatsapp||'').replace(/\D/g,'');
   $('waBtn').href = 'https://wa.me/' + num + '?text=' + encodeURIComponent(msg());
 }
-$('toggleP').onclick = () => { const o=$('panel').classList.toggle('open'); $('toggleP').textContent = o ? 'Ocultar' : 'Ver pedido'; };
+function guardarCart(){ try { localStorage.setItem('luvana-cart', JSON.stringify(cart)); } catch(e){} }
+let cartVolver = null;
+function abrirCarrito(){ cartVolver = document.activeElement; $('cart').classList.add('open'); document.body.style.overflow='hidden'; renderBar(); $('cartClose').focus(); }
+function cerrarCarrito(){ $('cart').classList.remove('open'); document.body.style.overflow=''; renderBar(); if(cartVolver && cartVolver.focus) cartVolver.focus(); }
+$('cartBtn').onclick = abrirCarrito; $('verCarrito').onclick = abrirCarrito;
+$('cartClose').onclick = cerrarCarrito; $('cartBg').onclick = cerrarCarrito; $('seguir').onclick = cerrarCarrito;
+$('vaciar').onclick = () => { if(!confirm('¿Vaciar el carrito?')) return; cart = {}; guardarCart(); render(); renderBar(); };
+['cNombre','cNota'].forEach(id => $(id).addEventListener('input', () => { actualizarWa(); try { localStorage.setItem('luvana-'+id, $(id).value); } catch(e){} }));
+try { $('cNombre').value = localStorage.getItem('luvana-cNombre') || ''; } catch(e){}
+document.addEventListener('keydown', e => { if(e.key==='Escape' && $('cart').classList.contains('open')) cerrarCarrito(); });
 $('q').oninput = render;
 // ---------- galería de fotos (hasta 3 por producto)
 const fotosDe = p => [p.f, ...(p.fx||[])].filter(Boolean).slice(0,3);
