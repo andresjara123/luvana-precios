@@ -80,6 +80,16 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .link{border:0;background:none;padding:0;color:var(--goldText);font-size:12px;font-weight:600;text-decoration:underline;cursor:pointer}
 .modal{position:fixed;inset:0;background:rgba(47,40,40,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:40}
 .modal .box{background:#fff;border-radius:18px;padding:18px;width:100%;max-width:440px;max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.fotosEd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fslot{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fslot .sq{position:relative;aspect-ratio:1/1;border-radius:12px;background:var(--blush);overflow:hidden;display:flex;align-items:center;justify-content:center;font-family:'Cormorant Garamond',serif;font-size:40px;color:var(--goldText)}
+.fslot .sq img{width:100%;height:100%;object-fit:cover;display:block}
+.fslot .tag{position:absolute;top:5px;left:5px;background:var(--ink);color:#FBE2C8;font:600 9.5px Montserrat,Arial,sans-serif;letter-spacing:.6px;text-transform:uppercase;padding:3px 7px;border-radius:10px}
+.fslot .sq.add{border:1.5px dashed var(--gold);background:#fff;font:600 12.5px Montserrat,Arial,sans-serif;color:var(--goldText);flex-direction:column;gap:2px;cursor:pointer;text-align:center}
+.fslot .sq.add b{font-size:26px;line-height:1;font-weight:400}
+.fslot .sq.add input{position:absolute;inset:0;opacity:0;cursor:pointer;min-height:0}
+.fslot .sq.vacio{border:1.5px dashed var(--line);background:#fff}
+.fslot .mini{min-height:34px;padding:0 6px;font-size:12px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);font-family:inherit;font-weight:600;cursor:pointer}
 .fotoPrev{width:100%;aspect-ratio:1/1;border-radius:14px;background:var(--blush);display:flex;align-items:center;justify-content:center;overflow:hidden;font-family:'Cormorant Garamond',serif;font-size:64px;color:var(--goldText)}
 .fotoPrev img{width:100%;height:100%;object-fit:cover;display:block}
 .fileBtn{position:relative;overflow:hidden;display:inline-flex;flex-direction:row;align-items:center;justify-content:center;font-size:13px}
@@ -393,12 +403,8 @@ a.btn.wa{background:#1F7A4D;border-color:#1F7A4D;color:#fff}
 <div class="modal hidden" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editTitle">
   <div class="box">
     <h2 id="editTitle">Editar producto</h2>
-    <div class="fotoPrev" id="ePrev"></div>
-    <div class="row">
-      <label class="btn fileBtn">Subir foto<input type="file" id="eFile" accept="image/*"></label>
-      <button class="btn" type="button" id="eQuitar">Quitar foto</button>
-    </div>
-    <p class="muted" style="margin:0">La foto se recorta cuadrada desde el centro.</p>
+    <div class="fotosEd" id="eFotos"></div>
+    <p class="muted" style="margin:0" id="eFotosAyuda">Hasta 3 fotos. La primera es la principal del catálogo. Se recortan cuadradas desde el centro.</p>
     <label>Nombre<input id="eNombre" required></label>
     <label>Marca<input id="eMarca"></label>
     <label>Categoría<select id="eCat"></select></label>
@@ -706,25 +712,51 @@ function renderInventario(){
 }
 // ---------- editar nombre, marca, categoría y foto
 const CATEGORIAS = ['Maquillaje','Cuidado de la piel','Accesorio'];
-let editP = null, editBlob = null, editQuitar = false, editUrl = null;
-function prevFoto(src){
-  const el = $('ePrev'); el.innerHTML = '';
-  if(src){ const im = document.createElement('img'); im.src = src; im.alt = ''; el.appendChild(im); }
-  else el.textContent = ($('eNombre').value || editP.nombre || '?').charAt(0);
+let editP = null, editFotos = [], editFotosCambio = false;
+const maxFotos = p => ('fotos_extra' in p) ? 3 : 1;
+const fotosProducto = p => [p.foto, ...(p.fotos_extra||[])].filter(Boolean);
+function soltarFotos(){ editFotos.forEach(f => { if(f.blob) URL.revokeObjectURL(f.src); }); }
+function renderFotosEd(){
+  const el = $('eFotos'), max = maxFotos(editP); el.innerHTML = '';
+  for(let k = 0; k < 3; k++){
+    const f = editFotos[k], s = document.createElement('div'); s.className = 'fslot';
+    if(f){
+      s.innerHTML = '<div class="sq"><img alt=""></div>';
+      s.querySelector('img').src = f.src; s.querySelector('img').alt = 'Foto ' + (k+1);
+      if(k === 0){ const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'Principal'; s.firstChild.appendChild(t); }
+      else { const b = document.createElement('button'); b.type = 'button'; b.className = 'mini'; b.textContent = 'Hacer principal';
+        b.onclick = () => { editFotos.unshift(editFotos.splice(k, 1)[0]); editFotosCambio = true; renderFotosEd(); }; s.appendChild(b); }
+      const q = document.createElement('button'); q.type = 'button'; q.className = 'mini'; q.textContent = 'Quitar';
+      q.onclick = () => { const [x] = editFotos.splice(k, 1); if(x.blob) URL.revokeObjectURL(x.src); editFotosCambio = true; renderFotosEd(); };
+      s.appendChild(q);
+    } else if(k === editFotos.length && k < max){
+      s.innerHTML = '<label class="sq add"><b>+</b>' + (k === 0 ? 'Subir foto' : 'Agregar foto') + '<input type="file" accept="image/*" aria-label="Subir foto ' + (k+1) + '"></label>';
+      s.querySelector('input').onchange = async ev => {
+        const file = ev.target.files[0]; if(!file) return;
+        try { const blob = await prepararFoto(file); editFotos.push({ blob, src: URL.createObjectURL(blob) }); editFotosCambio = true; renderFotosEd(); }
+        catch(e){ toast(e.message, true); }
+      };
+    } else if(k < max){
+      s.innerHTML = '<div class="sq vacio"></div>';
+    } else if(k === 1){
+      s.style.gridColumn = 'span 2';
+      s.innerHTML = '<p class="muted" style="margin:auto 0;font-size:12px">Para subir 3 fotos, corre <b>supabase/masfotos.sql</b> en Supabase.</p>';
+    } else continue;
+    el.appendChild(s);
+  }
 }
 const esNuevo = p => !!p.nuevo_desde && (Date.now() - new Date(p.nuevo_desde).getTime()) < 7*864e5;
 function abrirEditor(p){
-  editP = p; editBlob = null; editQuitar = false;
-  if(editUrl){ URL.revokeObjectURL(editUrl); editUrl = null; }
+  soltarFotos(); editP = p; editFotos = fotosProducto(p).map(u => ({ src:u, url:u })); editFotosCambio = false;
   $('eNombre').value = p.nombre; $('eMarca').value = p.marca || '';
   $('eProv').value = p.proveedor || ''; $('eMin').value = p.stock_minimo ?? 3;
   $('eNuevoFila').style.display = ('nuevo_desde' in p) ? 'flex' : 'none'; $('eNuevo').checked = esNuevo(p);
   const cats = CATEGORIAS.includes(p.categoria) ? CATEGORIAS : [...CATEGORIAS, p.categoria];
   $('eCat').innerHTML = cats.map(c => '<option>'+esc(c)+'</option>').join(''); $('eCat').value = p.categoria;
-  $('eFile').value = ''; prevFoto(p.foto);
+  renderFotosEd();
   show('editModal', true); $('eNombre').focus();
 }
-function cerrarEditor(){ show('editModal', false); editP = null; editBlob = null; if(editUrl){ URL.revokeObjectURL(editUrl); editUrl = null; } }
+function cerrarEditor(){ show('editModal', false); soltarFotos(); editP = null; editFotos = []; }
 // Recorta cuadrada desde el centro y la deja en 800×800 JPG (liviana para el catálogo).
 function prepararFoto(file){
   return new Promise((ok, fail) => {
@@ -750,32 +782,36 @@ async function guardarEdicion(){
   if(!upd.nombre) return toast('El nombre no puede quedar vacío', true);
   const btn = $('eGuardar'); btn.disabled = true; btn.textContent = 'Guardando…';
   try {
-    if(editBlob){
-      const ruta = 'producto-' + p.id + '-' + Date.now() + '.jpg';
-      const { error } = await sb.storage.from('fotos').upload(ruta, editBlob, { contentType:'image/jpeg', cacheControl:'31536000' });
-      if(error) throw new Error('No se pudo subir la foto: ' + error.message + (/bucket/i.test(error.message) ? ' (¿ya ejecutaste supabase/fotos.sql?)' : ''));
-      upd.foto = sb.storage.from('fotos').getPublicUrl(ruta).data.publicUrl;
-    } else if(editQuitar) upd.foto = null;
-    const anterior = p.foto;
+    const anteriores = fotosProducto(p);
+    if(editFotosCambio){
+      const urls = [];
+      for(let k = 0; k < editFotos.length; k++){
+        const f = editFotos[k];
+        if(f.blob && !f.url){
+          btn.textContent = 'Subiendo foto ' + (k+1) + '…';
+          const ruta = 'producto-' + p.id + '-' + Date.now() + '-' + k + '.jpg';
+          const { error } = await sb.storage.from('fotos').upload(ruta, f.blob, { contentType:'image/jpeg', cacheControl:'31536000' });
+          if(error) throw new Error('No se pudo subir la foto: ' + error.message + (/bucket/i.test(error.message) ? ' (¿ya ejecutaste supabase/fotos.sql?)' : ''));
+          f.url = sb.storage.from('fotos').getPublicUrl(ruta).data.publicUrl;
+        }
+        urls.push(f.url);
+      }
+      upd.foto = urls[0] || null;
+      if('fotos_extra' in p) upd.fotos_extra = urls.slice(1, 3);
+    }
+    btn.textContent = 'Guardando…';
     const { error } = await sb.from('productos').update(upd).eq('id', p.id);
     if(error) throw new Error(error.message);
-    // Borra la foto vieja si estaba en Supabase y se reemplazó.
-    if('foto' in upd && anterior && anterior.includes(RUTA_FOTOS)){
-      try { await sb.storage.from('fotos').remove([decodeURIComponent(anterior.split(RUTA_FOTOS)[1].split('?')[0])]); } catch(_){}
+    // Borra de Supabase las fotos que se quitaron o reemplazaron.
+    if(editFotosCambio){
+      const quedan = new Set([upd.foto, ...(upd.fotos_extra || [])]);
+      const borrar = anteriores.filter(u => !quedan.has(u) && u.includes(RUTA_FOTOS)).map(u => decodeURIComponent(u.split(RUTA_FOTOS)[1].split('?')[0]));
+      if(borrar.length){ try { await sb.storage.from('fotos').remove(borrar); } catch(_){} }
     }
     Object.assign(p, upd); toast('Guardado: ' + p.nombre); cerrarEditor(); renderInventario();
   } catch(e){ toast(e.message, true); }
   finally { btn.disabled = false; btn.textContent = 'Guardar cambios'; }
 }
-$('eFile').onchange = async () => {
-  const f = $('eFile').files[0]; if(!f) return;
-  try {
-    editBlob = await prepararFoto(f); editQuitar = false;
-    if(editUrl) URL.revokeObjectURL(editUrl);
-    editUrl = URL.createObjectURL(editBlob); prevFoto(editUrl);
-  } catch(e){ toast(e.message, true); }
-};
-$('eQuitar').onclick = () => { editBlob = null; editQuitar = true; $('eFile').value = ''; prevFoto(null); };
 $('eCancelar').onclick = cerrarEditor;
 $('eGuardar').onclick = guardarEdicion;
 $('editModal').onclick = e => { if(e.target.id === 'editModal') cerrarEditor(); };
@@ -1145,7 +1181,7 @@ async function descargarRespaldo(){
     try { gas = await todo('gastos', '*', 'id'); } catch(_){ /* aún sin gastos.sql */ }
     try { [ent, entItems] = await Promise.all([todo('entradas', '*', 'id'), todo('entrada_items', '*', 'id')]); } catch(_){ /* aún sin mercancia.sql */ }
     const fecha = d => d ? new Date(d).toLocaleString('es-CO', { dateStyle:'short', timeStyle:'short' }) : '';
-    const hojaProd = prods.map(p => ({ 'ID':p.id, 'Producto':p.nombre, 'Marca':p.marca||'', 'Categoría':p.categoria, 'Proveedor':p.proveedor||'', 'Precio':p.precio, 'Costo':p.costo, 'Unidades':p.stock, 'Mínimo':p.stock_minimo ?? '', 'Ganancia por unidad':p.precio-p.costo, 'Activo':p.activo?'Sí':'No', 'Foto':p.foto||'', 'Actualizado':fecha(p.actualizado) }));
+    const hojaProd = prods.map(p => ({ 'ID':p.id, 'Producto':p.nombre, 'Marca':p.marca||'', 'Categoría':p.categoria, 'Proveedor':p.proveedor||'', 'Precio':p.precio, 'Costo':p.costo, 'Unidades':p.stock, 'Mínimo':p.stock_minimo ?? '', 'Ganancia por unidad':p.precio-p.costo, 'Activo':p.activo?'Sí':'No', 'Foto':p.foto||'', 'Fotos extra':(p.fotos_extra||[]).join(' '), 'Actualizado':fecha(p.actualizado) }));
     const hojaVentas = ventas.map(v => ({ 'Venta #':v.id, 'Fecha':fecha(v.fecha), 'Cliente':v.cliente||'', 'Método de pago':v.metodo_pago, 'Total':v.total, 'Costo':v.costo_total, 'Ganancia':v.total-v.costo_total, 'Anulada':v.anulada?'Sí':'No', 'Notas':v.notas||'' }));
     const hojaItems = items.map(i => ({ 'Venta #':i.venta_id, 'ID producto':i.producto_id ?? '', 'Producto':i.nombre, 'Cantidad':i.cantidad, 'Precio unitario':i.precio_unit, 'Costo unitario':i.costo_unit, 'Subtotal':i.cantidad*i.precio_unit, 'Ganancia':i.cantidad*(i.precio_unit-i.costo_unit) }));
     const wb = XLSX.utils.book_new();

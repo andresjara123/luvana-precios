@@ -6,6 +6,7 @@
 - `supabase/schema.sql` — tablas, seguridad (RLS) y funciones de la base de datos.
 - `supabase/notas.sql` — notas de lo que piden las clientas y no hay en stock (pestaña Notas).
 - `supabase/nuevos.sql` — etiqueta "Nuevo" en el catálogo: cada producto agregado sale de primero durante 7 días (se puede marcar/quitar en *Inventario → Editar*).
+- `supabase/masfotos.sql` — hasta 3 fotos por producto (galería en el catálogo; se suben en *Inventario → Editar*). Incluye lo de nuevos.sql.
 - `supabase/gastos.sql` — gastos del negocio (domicilios, bolsas, publicidad…) para la ganancia neta del dashboard.
 - `supabase/mercancia.sql` — entradas de mercancía, proveedor y unidades mínimas por producto (pedido al proveedor).
 - `supabase/fotos.sql` — carpeta pública de fotos de productos (solo administradoras pueden subir).

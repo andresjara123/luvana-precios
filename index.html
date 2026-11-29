@@ -139,6 +139,15 @@ main{max-width:1000px;margin:0 auto;padding:14px 12px 120px}
 .lb img{max-width:min(92vw,560px);max-height:70vh;border-radius:16px;background:#fff}
 .lb p{color:var(--ivory);margin:0;text-align:center}
 .lb button{min-height:44px;padding:0 22px;border-radius:22px;border:1px solid var(--ivory);background:transparent;color:var(--ivory);font:inherit;font-weight:600;cursor:pointer}
+.lb .stage{position:relative;display:flex;align-items:center;justify-content:center;touch-action:pan-y}
+.lb .nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:rgba(255,255,255,.92);color:var(--ink);border:0;font-size:26px;line-height:1;display:flex;align-items:center;justify-content:center}
+.lb .nav.prev{left:8px}.lb .nav.next{right:8px}.lb .nav{box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.lb .nav[hidden],.lb .lbdots[hidden]{display:none}
+.lb .lbdots{display:flex;gap:8px}
+.lb .lbdots button{width:10px;height:10px;min-height:10px;padding:0;border-radius:50%;border:1px solid var(--ivory);background:transparent}
+.lb .lbdots button[aria-current="true"]{background:var(--ivory)}
+.nfotos{position:absolute;right:8px;bottom:8px;background:rgba(255,255,255,.92);color:var(--ink);font-size:11px;font-weight:600;padding:3px 8px;border-radius:12px;display:flex;align-items:center;gap:4px}
+
 footer{text-align:center;color:var(--goldText);font-size:13px;line-height:1.7;padding:10px 20px 0}
 footer .b{font-family:'Cormorant Garamond',Georgia,serif;font-size:20px;color:var(--ink)}
 @media (min-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}}
@@ -229,7 +238,7 @@ footer .b{font-family:'Cormorant Garamond',Georgia,serif;font-size:20px;color:va
   </div>
 </div></div>
 <button type="button" class="totop" id="totop" aria-label="Volver arriba"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
-<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Foto del producto"><img id="lbImg" alt=""><p id="lbCap"></p><button type="button" id="lbClose">Cerrar</button></div>
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Fotos del producto"><div class="stage" id="lbStage"><img id="lbImg" alt=""><button type="button" class="nav prev" id="lbPrev" aria-label="Foto anterior"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><button type="button" class="nav next" id="lbNext" aria-label="Foto siguiente"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button></div><div class="lbdots" id="lbDots"></div><p id="lbCap"></p><button type="button" id="lbClose">Cerrar</button></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script>
@@ -265,7 +274,8 @@ function render(){
     d.innerHTML = '<button type="button" class="ph"></button><div class="info"><div class="brand"></div><div class="name"></div><div class="price"></div><div class="act"></div></div>';
     const ph = d.querySelector('.ph');
     if(p.f){ const im=document.createElement('img'); im.loading='lazy'; im.src=p.f; im.alt=p.n; ph.appendChild(im); ph.setAttribute('aria-label','Ver foto de '+p.n);
-      ph.onclick=()=>{ $('lbImg').src=p.f; $('lbImg').alt=p.n; $('lbCap').textContent=p.n+' · '+fmt(p.p); $('lb').classList.add('open'); }; }
+      const fs = fotosDe(p); ph.onclick=()=>abrirFotos(p, 0);
+      if(fs.length > 1){ const c=document.createElement('span'); c.className='nfotos'; c.innerHTML='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>'+fs.length; c.setAttribute('aria-label', fs.length+' fotos'); ph.appendChild(c); ph.setAttribute('aria-label','Ver '+fs.length+' fotos de '+p.n); } }
     else { ph.innerHTML='<div class="ini"></div>'; ph.querySelector('.ini').textContent=p.n.charAt(0); ph.style.cursor='default'; ph.tabIndex=-1; }
     const tags = out ? [['Agotado','']] : [...(p.nuevo ? [['Nuevo','nuevo']] : []), ...(p.u <= 3 ? [['Últimas unidades','']] : [])];
     if(tags.length){ const w=document.createElement('span'); w.className='badges';
@@ -319,6 +329,27 @@ function renderBar(){
 }
 $('toggleP').onclick = () => { const o=$('panel').classList.toggle('open'); $('toggleP').textContent = o ? 'Ocultar' : 'Ver pedido'; };
 $('q').oninput = render;
+// ---------- galería de fotos (hasta 3 por producto)
+const fotosDe = p => [p.f, ...(p.fx||[])].filter(Boolean).slice(0,3);
+let lbP = null, lbI = 0;
+function abrirFotos(p, i){ lbP = p; lbI = i; pintarFoto(); $('lb').classList.add('open'); $('lbClose').focus(); }
+function pintarFoto(){
+  const fs = fotosDe(lbP), n = fs.length; lbI = (lbI + n) % n;
+  $('lbImg').src = fs[lbI]; $('lbImg').alt = lbP.n + (n>1 ? ' — foto '+(lbI+1)+' de '+n : '');
+  $('lbCap').textContent = lbP.n + ' · ' + fmt(lbP.p) + (n>1 ? '  ·  ' + (lbI+1) + '/' + n : '');
+  $('lbPrev').hidden = $('lbNext').hidden = $('lbDots').hidden = n < 2;
+  $('lbDots').innerHTML = '';
+  fs.forEach((_, k) => { const d=document.createElement('button'); d.type='button'; d.setAttribute('aria-label','Foto '+(k+1)); d.setAttribute('aria-current', k===lbI); d.onclick=()=>{ lbI=k; pintarFoto(); }; $('lbDots').appendChild(d); });
+}
+$('lbPrev').onclick = () => { lbI--; pintarFoto(); };
+$('lbNext').onclick = () => { lbI++; pintarFoto(); };
+(function(){ let x0 = null;
+  $('lbStage').addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, {passive:true});
+  $('lbStage').addEventListener('touchend', e => { if(x0 === null || !lbP) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if(Math.abs(dx) > 40 && fotosDe(lbP).length > 1){ lbI += dx < 0 ? 1 : -1; pintarFoto(); } });
+})();
+document.addEventListener('keydown', e => { if(!$('lb').classList.contains('open') || !lbP || fotosDe(lbP).length < 2) return;
+  if(e.key==='ArrowRight'){ lbI++; pintarFoto(); } if(e.key==='ArrowLeft'){ lbI--; pintarFoto(); } });
 $('lbClose').onclick = () => $('lb').classList.remove('open');
 $('lb').onclick = e => { if(e.target.id==='lb') $('lb').classList.remove('open'); };
 document.addEventListener('keydown', e => { if(e.key==='Escape') $('lb').classList.remove('open'); });
@@ -382,7 +413,7 @@ start();
     const sb = window.supabase.createClient(cfg.url, cfg.anonKey);
     const { data, error } = await sb.from('productos_publicos').select('*').order('nombre');
     if(error || !data || !data.length) return;
-    P = data.map(r => ({ id:r.id, n:r.nombre, p:r.precio, u:r.stock, m:r.marca||'', cat:r.categoria, f:r.foto, nuevo:!!r.nuevo }));
+    P = data.map(r => ({ id:r.id, n:r.nombre, p:r.precio, u:r.stock, m:r.marca||'', cat:r.categoria, f:r.foto, fx:r.fotos_extra||[], nuevo:!!r.nuevo }));
     start();
   } catch(e) {}
 })();
