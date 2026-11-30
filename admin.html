@@ -377,21 +377,7 @@ a.btn.wa{background:#1F7A4D;border-color:#1F7A4D;color:#fff}
   <!-- INVENTARIO -->
   <section id="tab-inventario" class="sec hidden">
     <div class="card">
-      <h3>Agregar producto</h3>
-      <form id="newForm" class="row" style="margin-top:10px">
-        <label style="flex:2 1 220px">Nombre<input id="nNombre" required></label>
-        <label style="flex:1 1 140px">Marca<input id="nMarca"></label>
-        <label style="flex:1 1 160px">Categoría
-          <select id="nCat"><option>Maquillaje</option><option>Cuidado de la piel</option><option>Accesorio</option></select>
-        </label>
-        <label style="flex:1 1 110px">Precio<input id="nPrecio" type="number" min="0" required></label>
-        <label style="flex:1 1 110px">Costo<input id="nCosto" type="number" min="0" required></label>
-        <label style="flex:1 1 90px">Unidades<input id="nStock" type="number" min="0" required></label>
-        <button class="btn dark" type="submit">Agregar</button>
-      </form>
-    </div>
-    <div class="card">
-      <div class="row" style="justify-content:space-between"><h3>Inventario</h3><span class="muted" id="invResumen"></span></div>
+      <div class="row" style="justify-content:space-between;align-items:center"><div><h3 style="margin:0">Inventario</h3><span class="muted" id="invResumen"></span></div><button class="btn dark" type="button" id="btnNuevoProd">+ Agregar producto</button></div>
       <input type="search" id="iq" placeholder="Buscar…" aria-label="Buscar en inventario" style="margin:10px 0">
       <div class="tablewrap"><table class="inv" id="inv"></table></div>
     </div>
@@ -414,6 +400,15 @@ a.btn.wa{background:#1F7A4D;border-color:#1F7A4D;color:#fff}
         <div id="eProvSug" class="sug" role="listbox" aria-label="Proveedores" hidden></div>
       </div>
       <label style="flex:1 1 120px">Unidades mínimas<input id="eMin" type="number" min="0"></label>
+    </div>
+    <div id="eAltaBox" style="display:none;flex-direction:column;gap:10px;background:var(--blush,#FCE6E0);border-radius:14px;padding:12px">
+      <b style="font-size:13px;letter-spacing:.5px">PRECIO Y UNIDADES</b>
+      <div class="row">
+        <label style="flex:1 1 120px">Costo c/u<input id="aCosto" type="number" min="0" step="1" inputmode="numeric" placeholder="Lo que te costó"></label>
+        <label style="flex:1 1 120px">Precio de venta<input id="aPrecio" type="number" min="0" step="1" inputmode="numeric"></label>
+        <label style="flex:1 1 120px">Unidades que llegaron<input id="aStock" type="number" min="0" step="1" inputmode="numeric" value="0"></label>
+      </div>
+      <p class="muted" id="aCalc" style="margin:0;font-size:13px"></p>
     </div>
     <label id="eNuevoFila" style="flex-direction:row;align-items:center;gap:8px;display:flex"><input id="eNuevo" type="checkbox" style="width:auto;margin:0;flex:none"><span>Mostrar como <b>Nuevo</b> en el catálogo (7 días, sale de primero)</span></label>
     <div id="eBannerFila" style="display:flex;flex-direction:column;gap:2px">
@@ -753,7 +748,7 @@ function renderFotosEd(){
 const otrosEnBanner = () => productos.filter(x => x.en_banner && editP && x.id !== editP.id);
 function infoBanner(){
   if(!editP) return; const o = otrosEnBanner(), yo = $('eBanner').checked, n = o.length + (yo ? 1 : 0);
-  const nombres = [...(yo ? [editP.nombre + ' (este)'] : []), ...o.map(x => x.nombre)];
+  const nombres = [...(yo ? [($('eNombre').value.trim() || editP.nombre || 'Este producto') + ' (este)'] : []), ...o.map(x => x.nombre)];
   $('eBannerInfo').textContent = n ? 'En el banner (' + n + ' de 3): ' + nombres.join(' · ') : 'Ninguno marcado: el banner muestra los productos de siempre.';
   if(!editP.foto && !editFotos.length && yo) $('eBannerInfo').textContent += ' — Este producto necesita foto para salir en el banner.';
 }
@@ -762,16 +757,92 @@ $('eBanner').addEventListener('change', () => {
   infoBanner();
 });
 const esNuevo = p => !!p.nuevo_desde && (Date.now() - new Date(p.nuevo_desde).getTime()) < 7*864e5;
-function abrirEditor(p){
-  soltarFotos(); editP = p; editFotos = fotosProducto(p).map(u => ({ src:u, url:u })); editFotosCambio = false;
+let editCrear = false;
+function abrirEditor(p, crear){
+  editCrear = !!crear; soltarFotos(); editP = p; editFotos = fotosProducto(p).map(u => ({ src:u, url:u })); editFotosCambio = false;
   $('eNombre').value = p.nombre; $('eMarca').value = p.marca || '';
   $('eProv').value = p.proveedor || ''; $('eMin').value = p.stock_minimo ?? 3;
   $('eNuevoFila').style.display = ('nuevo_desde' in p) ? 'flex' : 'none'; $('eNuevo').checked = esNuevo(p);
   $('eBannerFila').style.display = ('en_banner' in p) ? 'flex' : 'none'; $('eBanner').checked = !!p.en_banner; infoBanner();
   const cats = CATEGORIAS.includes(p.categoria) ? CATEGORIAS : [...CATEGORIAS, p.categoria];
   $('eCat').innerHTML = cats.map(c => '<option>'+esc(c)+'</option>').join(''); $('eCat').value = p.categoria;
+  $('editTitle').textContent = editCrear ? 'Agregar producto' : 'Editar producto';
+  $('eGuardar').textContent = editCrear ? 'Agregar producto' : 'Guardar cambios';
+  $('eAltaBox').style.display = editCrear ? 'flex' : 'none';
+  if(editCrear){ $('aCosto').value = ''; $('aPrecio').value = ''; $('aStock').value = ''; calcAlta(); }
   renderFotosEd();
   show('editModal', true); $('eNombre').focus();
+}
+// ---------- agregar producto (misma ventana del editor)
+function abrirNuevoProducto(){
+  const ref = productos[0] || {};
+  const p = { id:null, nombre:'', marca:'', categoria:CATEGORIAS[0], foto:null };
+  if('stock_minimo' in ref){ p.stock_minimo = 3; p.proveedor = ''; }
+  if('nuevo_desde' in ref) p.nuevo_desde = new Date().toISOString();
+  if('fotos_extra' in ref) p.fotos_extra = [];
+  if('en_banner' in ref) p.en_banner = false;
+  abrirEditor(p, true);
+}
+function calcAlta(){
+  const c = parseInt($('aCosto').value, 10), v = parseInt($('aPrecio').value, 10), u = parseInt($('aStock').value, 10) || 0;
+  const el = $('aCalc'); el.style.color = '';
+  if(!(c >= 0) || !(v >= 0)){ el.textContent = 'Escribe el costo y el precio para ver la ganancia.'; return; }
+  const g = v - c, pct = c > 0 ? Math.round(g / c * 100) : 0;
+  el.textContent = 'Ganancia por unidad: ' + fmt(g) + (c > 0 ? ' (' + pct + '%)' : '') + (u > 0 ? ' · Inviertes ' + fmt(c*u) + ' · Si vendes todo ganas ' + fmt(g*u) : '');
+  if(g < 0){ el.style.color = '#B3261E'; el.textContent += ' — ¡El precio es menor que el costo!'; }
+}
+['aCosto','aPrecio','aStock'].forEach(id => $(id).addEventListener('input', calcAlta));
+async function subirFotos(id, btn){
+  const urls = [];
+  for(let k = 0; k < editFotos.length; k++){
+    const f = editFotos[k];
+    if(f.blob && !f.url){
+      btn.textContent = 'Subiendo foto ' + (k+1) + '…';
+      const ruta = 'producto-' + id + '-' + Date.now() + '-' + k + '.jpg';
+      const { error } = await sb.storage.from('fotos').upload(ruta, f.blob, { contentType:'image/jpeg', cacheControl:'31536000' });
+      if(error) throw new Error('No se pudo subir la foto: ' + error.message + (/bucket/i.test(error.message) ? ' (¿ya ejecutaste supabase/fotos.sql?)' : ''));
+      f.url = sb.storage.from('fotos').getPublicUrl(ruta).data.publicUrl;
+    }
+    urls.push(f.url);
+  }
+  return urls;
+}
+async function crearProducto(){
+  const p = editP; if(!p) return;
+  const nombre = $('eNombre').value.trim();
+  const costo = parseInt($('aCosto').value, 10), precio = parseInt($('aPrecio').value, 10), uds = parseInt($('aStock').value, 10) || 0;
+  if(!nombre){ $('eNombre').focus(); return toast('Escribe el nombre del producto', true); }
+  if(!(costo >= 0)){ $('aCosto').focus(); return toast('Escribe el costo por unidad', true); }
+  if(!(precio > 0)){ $('aPrecio').focus(); return toast('Escribe el precio de venta', true); }
+  if(uds < 0) return toast('Las unidades no pueden ser negativas', true);
+  const dup = productos.find(x => norm(x.nombre) === norm(nombre));
+  if(dup && !confirm('Ya existe "' + dup.nombre + '". ¿Agregarlo de todas formas como otro producto?')) return;
+  if(precio < costo && !confirm('El precio de venta es menor que el costo. ¿Guardar de todas formas?')) return;
+  const n = { nombre, marca:$('eMarca').value.trim() || null, categoria:$('eCat').value, precio, costo, stock:0 };
+  if('stock_minimo' in p){ n.proveedor = $('eProv').value.trim() || null; const mn = parseInt($('eMin').value, 10); n.stock_minimo = Number.isFinite(mn) && mn >= 0 ? mn : 3; }
+  if('nuevo_desde' in p && !$('eNuevo').checked) n.nuevo_desde = null;
+  if('en_banner' in p && $('eBanner').checked) n.en_banner = true;
+  const btn = $('eGuardar'); btn.disabled = true; btn.textContent = 'Guardando…';
+  let creado = null;
+  try {
+    const { data, error } = await sb.from('productos').insert(n).select().single();
+    if(error) throw new Error(error.message);
+    creado = data;
+    if(editFotos.length){
+      const urls = await subirFotos(creado.id, btn);
+      const upd = { foto: urls[0] || null }; if('fotos_extra' in p) upd.fotos_extra = urls.slice(1, 3);
+      const r = await sb.from('productos').update(upd).eq('id', creado.id);
+      if(r.error) throw new Error('El producto se creó, pero no se guardaron las fotos: ' + r.error.message);
+    }
+    // Las unidades entran como entrada de mercancía (queda en el historial con el proveedor).
+    if(uds > 0){
+      btn.textContent = 'Registrando unidades…';
+      const r = await sb.rpc('registrar_entrada', { items:[{ producto_id:creado.id, cantidad:uds, costo_unit:costo }], proveedor:(n.proveedor || ''), notas:'Producto nuevo' });
+      if(r.error){ const r2 = await sb.from('productos').update({ stock:uds }).eq('id', creado.id); if(r2.error) throw new Error('El producto se creó, pero no se guardaron las unidades: ' + r2.error.message); }
+    }
+    toast('Producto agregado: ' + nombre); cerrarEditor(); await cargarProductos(); renderInventario();
+  } catch(e){ toast(e.message, true); if(creado){ cerrarEditor(); await cargarProductos(); renderInventario(); } }
+  finally { btn.disabled = false; btn.textContent = editCrear ? 'Agregar producto' : 'Guardar cambios'; }
 }
 function cerrarEditor(){ show('editModal', false); soltarFotos(); editP = null; editFotos = []; }
 // Recorta cuadrada desde el centro y la deja en 800×800 JPG (liviana para el catálogo).
@@ -831,18 +902,11 @@ async function guardarEdicion(){
   finally { btn.disabled = false; btn.textContent = 'Guardar cambios'; }
 }
 $('eCancelar').onclick = cerrarEditor;
-$('eGuardar').onclick = guardarEdicion;
+$('eGuardar').onclick = () => editCrear ? crearProducto() : guardarEdicion();
+$('btnNuevoProd').onclick = abrirNuevoProducto;
 $('editModal').onclick = e => { if(e.target.id === 'editModal') cerrarEditor(); };
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && editP) cerrarEditor(); });
 
-async function agregarProducto(e){
-  e.preventDefault();
-  const n = { nombre:$('nNombre').value.trim(), marca:$('nMarca').value.trim()||null, categoria:$('nCat').value, precio:+$('nPrecio').value, costo:+$('nCosto').value, stock:+$('nStock').value };
-  if(!n.nombre) return;
-  const { error } = await sb.from('productos').insert(n);
-  if(error) return toast(error.message, true);
-  toast('Producto agregado'); e.target.reset(); await cargarProductos(); renderInventario();
-}
 
 // ---------- navegación y sesión
 async function abrir(t){
@@ -1252,7 +1316,6 @@ if(!cfg.url || !cfg.anonKey || !window.supabase){
   $('registrar').onclick = registrar; $('vaciar').onclick = () => { cart={}; renderCart(); renderVender(); };
   $('periodo').onchange = renderDashboard; $('refrescar').onclick = renderDashboard;
   $('vperiodo').onchange = renderVentas;
-  $('newForm').onsubmit = agregarProducto;
   $('mq').oninput = renderEntradaLista; $('mRegistrar').onclick = registrarEntrada;
   $('mVaciar').onclick = () => { entrada = {}; renderEntrada(); };
   $('pProv').onchange = renderPedido; $('ePeriodo').onchange = renderEntradas;
