@@ -510,7 +510,10 @@ document.querySelectorAll('.cpy').forEach(b => b.addEventListener('click', async
 }));
 const DESTACADOS = [['h1', p => /brocha/.test(norm(p.n))], ['h2', p => /niacinamida/.test(norm(p.n))], ['h3', p => /cosmetiquera/.test(norm(p.n)) && /pequen/.test(norm(p.n))]];
 function renderHero(){
-  DESTACADOS.forEach(([id, ok]) => { const p = P.find(x => x.f && ok(x)); const im = $(id); if(p){ im.src = p.f; im.alt = p.n; } });
+  // Primero los marcados en /admin ("Mostrar en el banner"); si faltan, se completan con los de siempre.
+  const elegidos = P.filter(x => x.banner && x.f).slice(0, 3);
+  DESTACADOS.forEach(([, ok]) => { if(elegidos.length < 3){ const p = P.find(x => x.f && ok(x) && !elegidos.includes(x)); if(p) elegidos.push(p); } });
+  ['h1','h2','h3'].forEach((id, k) => { const p = elegidos[k], im = $(id); if(p){ im.src = p.f; im.alt = p.n; } });
 }
 function start(){ try { cart = JSON.parse(localStorage.getItem('luvana-cart')||'{}')||{}; } catch(e){ cart={}; } renderCats(); render(); renderBar(); renderHero(); preguntarSiEnvio(); }
 start();
@@ -522,7 +525,7 @@ start();
     const sb = window.supabase.createClient(cfg.url, cfg.anonKey);
     const { data, error } = await sb.from('productos_publicos').select('*').order('nombre');
     if(error || !data || !data.length) return;
-    P = data.map(r => ({ id:r.id, n:r.nombre, p:r.precio, u:r.stock, m:r.marca||'', cat:r.categoria, f:r.foto, fx:r.fotos_extra||[], nuevo:!!r.nuevo }));
+    P = data.map(r => ({ id:r.id, n:r.nombre, p:r.precio, u:r.stock, m:r.marca||'', cat:r.categoria, f:r.foto, fx:r.fotos_extra||[], nuevo:!!r.nuevo, banner:!!r.en_banner }));
     start();
   } catch(e) {}
 })();

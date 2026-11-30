@@ -415,7 +415,11 @@ a.btn.wa{background:#1F7A4D;border-color:#1F7A4D;color:#fff}
       </div>
       <label style="flex:1 1 120px">Unidades mínimas<input id="eMin" type="number" min="0"></label>
     </div>
-    <label id="eNuevoFila" style="flex-direction:row;align-items:center;gap:8px;display:flex"><input id="eNuevo" type="checkbox" style="width:auto;margin:0"> Mostrar como <b>Nuevo</b> en el catálogo (7 días, sale de primero)</label>
+    <label id="eNuevoFila" style="flex-direction:row;align-items:center;gap:8px;display:flex"><input id="eNuevo" type="checkbox" style="width:auto;margin:0;flex:none"><span>Mostrar como <b>Nuevo</b> en el catálogo (7 días, sale de primero)</span></label>
+    <div id="eBannerFila" style="display:flex;flex-direction:column;gap:2px">
+      <label style="flex-direction:row;align-items:center;gap:8px;display:flex"><input id="eBanner" type="checkbox" style="width:auto;margin:0;flex:none"><span>Mostrar en el <b>banner</b> del inicio (máximo 3)</span></label>
+      <p class="muted" id="eBannerInfo" style="margin:0 0 0 28px;font-size:12.5px"></p>
+    </div>
     <div class="row" style="justify-content:flex-end">
       <button class="btn" type="button" id="eCancelar">Cancelar</button>
       <button class="btn dark" type="button" id="eGuardar">Guardar cambios</button>
@@ -745,12 +749,25 @@ function renderFotosEd(){
     el.appendChild(s);
   }
 }
+// ---------- banner del inicio (máximo 3)
+const otrosEnBanner = () => productos.filter(x => x.en_banner && editP && x.id !== editP.id);
+function infoBanner(){
+  if(!editP) return; const o = otrosEnBanner(), yo = $('eBanner').checked, n = o.length + (yo ? 1 : 0);
+  const nombres = [...(yo ? [editP.nombre + ' (este)'] : []), ...o.map(x => x.nombre)];
+  $('eBannerInfo').textContent = n ? 'En el banner (' + n + ' de 3): ' + nombres.join(' · ') : 'Ninguno marcado: el banner muestra los productos de siempre.';
+  if(!editP.foto && !editFotos.length && yo) $('eBannerInfo').textContent += ' — Este producto necesita foto para salir en el banner.';
+}
+$('eBanner').addEventListener('change', () => {
+  if($('eBanner').checked && otrosEnBanner().length >= 3){ $('eBanner').checked = false; toast('Ya hay 3 productos en el banner. Quita uno antes de agregar otro.', true); }
+  infoBanner();
+});
 const esNuevo = p => !!p.nuevo_desde && (Date.now() - new Date(p.nuevo_desde).getTime()) < 7*864e5;
 function abrirEditor(p){
   soltarFotos(); editP = p; editFotos = fotosProducto(p).map(u => ({ src:u, url:u })); editFotosCambio = false;
   $('eNombre').value = p.nombre; $('eMarca').value = p.marca || '';
   $('eProv').value = p.proveedor || ''; $('eMin').value = p.stock_minimo ?? 3;
   $('eNuevoFila').style.display = ('nuevo_desde' in p) ? 'flex' : 'none'; $('eNuevo').checked = esNuevo(p);
+  $('eBannerFila').style.display = ('en_banner' in p) ? 'flex' : 'none'; $('eBanner').checked = !!p.en_banner; infoBanner();
   const cats = CATEGORIAS.includes(p.categoria) ? CATEGORIAS : [...CATEGORIAS, p.categoria];
   $('eCat').innerHTML = cats.map(c => '<option>'+esc(c)+'</option>').join(''); $('eCat').value = p.categoria;
   renderFotosEd();
@@ -778,6 +795,7 @@ async function guardarEdicion(){
   const p = editP; if(!p) return;
   const upd = { nombre:$('eNombre').value.trim(), marca:$('eMarca').value.trim() || null, categoria:$('eCat').value, actualizado:new Date().toISOString() };
   if('stock_minimo' in p){ upd.proveedor = $('eProv').value.trim() || null; const mn = parseInt($('eMin').value, 10); upd.stock_minimo = Number.isFinite(mn) && mn >= 0 ? mn : 3; }
+  if('en_banner' in p && $('eBanner').checked !== !!p.en_banner) upd.en_banner = $('eBanner').checked;
   if('nuevo_desde' in p && $('eNuevo').checked !== esNuevo(p)) upd.nuevo_desde = $('eNuevo').checked ? new Date().toISOString() : null;
   if(!upd.nombre) return toast('El nombre no puede quedar vacío', true);
   const btn = $('eGuardar'); btn.disabled = true; btn.textContent = 'Guardando…';
