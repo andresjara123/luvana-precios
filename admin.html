@@ -58,6 +58,14 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 .qty button{width:32px;height:32px;border-radius:16px;border:1px solid var(--ink);background:transparent;cursor:pointer}
 .total{display:flex;justify-content:space-between;font-size:18px;font-weight:600;margin:12px 0}
 .form{display:grid;gap:10px}
+.vk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.vk div{background:var(--blush);border-radius:14px;padding:12px}
+.vk .l{font-size:11.5px;font-weight:600;color:var(--goldText);letter-spacing:.5px;text-transform:uppercase}
+.vk .v{font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:600;line-height:1.1;margin-top:2px}
+.vk .s{font-size:12px;color:#6B5A55}
+.vg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.vg h4{margin:0 0 8px;font-size:13px}
+@media (max-width:600px){.vk div{padding:10px}.vk .v{font-size:24px}.vk .l{font-size:10px;letter-spacing:.2px}.vk .s{font-size:11px}}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .kpi{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px}
 .kpi .l{font-size:12px;font-weight:600;color:var(--goldText);letter-spacing:.5px;text-transform:uppercase}
@@ -230,6 +238,10 @@ a.btn.wa{background:#1F7A4D;border-color:#1F7A4D;color:#fff}
       <button class="btn" id="refrescar" type="button">Actualizar</button>
     </div>
     <div class="kpis" id="kpis"></div>
+    <div class="card" id="visitasCard" style="margin:12px 0">
+      <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Visitas a la tienda</h3><a class="muted" href="https://dash.cloudflare.com/?to=/:account/web-analytics" target="_blank" rel="noopener" style="font-size:12.5px">Ver en Cloudflare ↗</a></div>
+      <div id="visitasBox" style="margin-top:10px"><p class="muted">Cargando visitas…</p></div>
+    </div>
     <div class="grid2">
       <div class="card"><h3>Ventas por día</h3><div class="bars" id="porDia" style="margin-top:10px"></div></div>
       <div class="card"><h3>Por método de pago</h3><div class="bars" id="porMetodo" style="margin-top:10px"></div></div>
@@ -627,6 +639,7 @@ async function renderDashboard(){
     ['Inventario a costo', fmt(invCosto), productos.filter(p=>p.activo).reduce((a,p)=>a+p.stock,0)+' unidades'],
     ['Inventario a precio de venta', fmt(invVenta), 'Ganancia posible '+fmt(invVenta-invCosto)]
   ];
+  renderVisitas(vs.length);
   $('kpis').innerHTML = k.map(x => '<div class="kpi"><div class="l">'+esc(x[0])+'</div><div class="v">'+esc(x[1])+'</div><div class="s">'+esc(x[2])+'</div></div>').join('');
 
   const dias = {};
@@ -649,6 +662,41 @@ async function renderDashboard(){
 
   const bajo = productos.filter(p => p.activo && p.stock <= 3).sort((a,b)=>a.stock-b.stock);
   $('bajo').innerHTML = bajo.length ? '<tr><th>Producto</th><th class="num">Quedan</th></tr>' + bajo.map(p => '<tr><td>'+esc(p.nombre)+'</td><td class="num">'+(p.stock===0?'<span class="pill red">Agotado</span>':p.stock)+'</td></tr>').join('') : '<tr><td class="muted">Todo tiene más de 3 unidades.</td></tr>';
+}
+
+// ---------- VISITAS (Cloudflare Web Analytics vía el Worker /api/visitas)
+function diasPeriodo(p){ if(p==='hoy') return 1; if(p==='7') return 7; if(p==='30') return 30; if(p==='mes') return new Date().getDate(); return 180; }
+function nombreOrigen(h){
+  h = (h||'').toLowerCase().replace(/^www\./,'');
+  if(!h) return 'Directo';
+  if(/instagram/.test(h)) return 'Instagram';
+  if(/whatsapp|wa\.me|l\.wl\.co/.test(h)) return 'WhatsApp';
+  if(/tiktok/.test(h)) return 'TikTok';
+  if(/facebook|fb\.|l\.facebook|lm\.facebook/.test(h)) return 'Facebook';
+  if(/google/.test(h)) return 'Google';
+  return h;
+}
+async function renderVisitas(ventasN){
+  const box = $('visitasBox');
+  try {
+    const { data:{ session } } = await sb.auth.getSession();
+    const res = await fetch('/api/visitas?dias=' + diasPeriodo($('periodo').value), { headers:{ Authorization:'Bearer ' + (session ? session.access_token : '') } });
+    const d = await res.json().catch(() => ({}));
+    if(res.status === 503 || d.error === 'sin_configurar'){ box.innerHTML = '<p class="muted">Falta conectar las estadísticas: hay que guardar la clave de Cloudflare en el Worker (pasos en el README).</p>'; return; }
+    if(!res.ok){ box.innerHTML = '<p class="muted">No se pudieron cargar las visitas' + (d.detalle ? ': ' + esc(d.detalle) : '') + '. Puedes verlas en Cloudflare.</p>'; return; }
+    const conv = d.visitas ? (ventasN / d.visitas * 100) : 0;
+    box.innerHTML = '<div class="vk">'
+      + '<div><div class="l">Visitas</div><div class="v">' + d.visitas.toLocaleString('es-CO') + '</div><div class="s">personas</div></div>'
+      + '<div><div class="l">Páginas vistas</div><div class="v">' + d.paginas.toLocaleString('es-CO') + '</div><div class="s">' + (d.visitas ? (d.paginas/d.visitas).toFixed(1).replace('.',',') + ' por visita' : '—') + '</div></div>'
+      + '<div><div class="l">Compraron</div><div class="v">' + (d.visitas ? conv.toFixed(1).replace('.',',') + '%' : '—') + '</div><div class="s">' + ventasN + (ventasN===1?' venta':' ventas') + ' de ' + d.visitas.toLocaleString('es-CO') + ' visitas</div></div>'
+      + '</div><div class="vg"><div><h4>Visitas por día</h4><div class="bars" id="vDia"></div></div><div><h4>De dónde llegan</h4><div class="bars" id="vOrigen"></div><h4 style="margin-top:14px">Desde qué equipo</h4><div class="bars" id="vEquipo"></div></div></div>';
+    bars($('vDia'), d.porDia.slice(-31).map(x => { const f = new Date(x.fecha + 'T12:00:00'); return [f.toLocaleDateString('es-CO',{day:'2-digit',month:'short'}), x.visitas, String(x.visitas)]; }));
+    const og = {}; d.origen.forEach(x => { if(/tiendaluvanabeauty\.com$/.test(x.host)) return; const n = nombreOrigen(x.host); og[n] = (og[n]||0) + x.visitas; });
+    bars($('vOrigen'), Object.entries(og).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,v]) => [k, v, String(v)]));
+    const eq = { mobile:'Celular', desktop:'Computador', tablet:'Tablet' };
+    bars($('vEquipo'), d.equipo.map(x => [eq[x.tipo] || 'Otro', x.visitas, Math.round(x.visitas / Math.max(1,d.visitas) * 100) + '%']));
+    ['vDia','vOrigen','vEquipo'].forEach(id => { if(/Sin ventas/.test($(id).innerHTML)) $(id).innerHTML = '<p class="muted">Sin visitas en este periodo.</p>'; });
+  } catch(e){ box.innerHTML = '<p class="muted">No se pudieron cargar las visitas. Puedes verlas en Cloudflare.</p>'; }
 }
 
 // ---------- VENTAS

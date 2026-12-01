@@ -33,3 +33,13 @@
 
 - **Respaldo:** en `/admin`, botón **Descargar respaldo** → Excel con hojas *Productos*, *Ventas* y *Detalle de ventas*. La página avisa si pasan 7 días sin descargar uno (Supabase gratis no guarda respaldos).
 - **Mantener activo Supabase:** `worker.js` tiene una tarea programada (`triggers.crons` en `wrangler.jsonc`) que consulta la base una vez al día para que el proyecto gratis no se pause. Se ve en Cloudflare → Workers → luvana → *Settings → Trigger events* y sus ejecuciones en *Logs*.
+
+## Visitas en el Dashboard de /admin (Cloudflare Web Analytics)
+
+El catálogo envía visitas a Cloudflare Web Analytics. El Worker (`worker.js`, ruta `/api/visitas`)
+las consulta con una clave de solo lectura y solo responde si quien pregunta es administradora (Supabase `es_admin`).
+
+Configuración (una sola vez) en Cloudflare → Workers & Pages → **luvana** → Settings → Variables and Secrets,
+ambos como tipo **Secret** (los secretos no se borran al publicar):
+- `CF_API_TOKEN` — API Token con permiso **Account → Account Analytics → Read**.
+- `CF_ACCOUNT_ID` — el Account ID de la cuenta de Cloudflare.
