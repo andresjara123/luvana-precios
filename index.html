@@ -180,6 +180,11 @@ main{max-width:1000px;margin:0 auto;padding:14px 12px 120px}
 .cart .gracias{text-align:center;padding:50px 10px;color:#6d5f5f}
 .cart .gracias b{display:block;font-family:'Cormorant Garamond',serif;font-size:28px;color:var(--ink);margin-bottom:6px}
 .cart .gracias button{margin-top:16px;min-height:44px;padding:0 22px;border-radius:22px;border:0;background:var(--ink);color:var(--ivory);font:inherit;font-weight:600;cursor:pointer}
+.cart .priv{font-size:11.5px;color:#6d5f5f;margin:0;line-height:1.4}
+.cart .priv a{color:var(--goldText)}
+.cart .cerr{font-size:13px;color:#B3261E;background:#FDECEA;border-radius:10px;padding:8px 10px;margin:0}
+.cart .datos input[aria-invalid="true"]{border-color:#B3261E}
+.cart .send[aria-busy="true"]{opacity:.7;pointer-events:none}
 .cart [hidden]{display:none!important}
 .cart .nota{font-size:12px;color:#6d5f5f;text-align:center;margin:0}
 .lb{position:fixed;inset:0;background:rgba(47,40,40,.88);display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:20px;z-index:20}
@@ -290,8 +295,11 @@ footer .b{font-family:'Cormorant Garamond',Georgia,serif;font-size:20px;color:va
       <div class="conf" id="cartConf" hidden><b>¿Ya enviaste tu pedido? 💕</b><p>Si ya lo enviaste por WhatsApp, vaciamos el carrito para tu próxima compra.</p><div class="bt"><button type="button" class="si" id="confSi">Sí, vaciar carrito</button><button type="button" class="no" id="confNo">No, seguir con mi pedido</button></div></div>
       <div id="cartList"></div>
       <div class="datos" id="cartDatos">
-        <label><span>Tu nombre <span style="font-weight:400;color:#6d5f5f">(opcional)</span></span><input id="cNombre" autocomplete="name" maxlength="60"></label>
+        <label><span>Tu nombre</span><input id="cNombre" autocomplete="name" maxlength="60" required></label>
+        <label><span>Tu celular <span style="font-weight:400;color:#6d5f5f">(WhatsApp)</span></span><input id="cCel" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14" placeholder="300 123 4567" required></label>
         <label><span>Nota para el pedido <span style="font-weight:400;color:#6d5f5f">(opcional)</span></span><input id="cNota" maxlength="160" placeholder="Barrio, tono, color, hora de entrega…"></label>
+        <p class="priv">Usamos tu nombre y celular solo para gestionar tu pedido. <a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></p>
+        <p class="cerr" id="cErr" role="alert" hidden></p>
       </div>
     </div>
     <div class="cf" id="cartFoot">
@@ -369,15 +377,16 @@ function change(k, d){
   guardarCart();
   render(); renderBar();
 }
-function msg(){
-  let t = '¡Hola LUVANA! Quiero hacer este pedido:\n\n', tot = 0;
+function msg(codigo){
+  let t = '¡Hola LUVANA! ' + (codigo ? 'Pedido #' + codigo + '\n\n' : 'Quiero hacer este pedido:\n\n'), tot = 0;
   Object.keys(cart).forEach(k => { const p=byKey(k), q=cart[k]; if(!p) return; tot += p.p*q; t += '• ' + p.n + (p.m?' ('+p.m+')':'') + (q>1?' x'+q:'') + ' — ' + fmt(p.p*q) + '\n'; });
   t += '\nTotal: ' + fmt(tot);
-  const nom = ($('cNombre')||{}).value, nota = ($('cNota')||{}).value;
-  if(nom && nom.trim()) t += '\nNombre: ' + nom.trim();
+  const nom = ($('cNombre')||{}).value, cel = celLimpio(), nota = ($('cNota')||{}).value;
+  if(nom && nom.trim()) t += '\nNombre: ' + nom.trim() + (cel ? ' · Cel: ' + cel.replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3') : '');
   if(nota && nota.trim()) t += '\nNota: ' + nota.trim();
   return t;
 }
+function celLimpio(){ let c = (($('cCel')||{}).value || '').replace(/\D/g, ''); if(/^57\d{10}$/.test(c)) c = c.slice(2); return c; }
 function renderBar(){
   Object.keys(cart).forEach(k => { if(!byKey(k)) delete cart[k]; });
   const ks = Object.keys(cart); let n=0, tot=0;
@@ -420,7 +429,35 @@ function actualizarWa(){
 let graciasPedido = false;
 const pedidoEnviado = () => { try { return !!localStorage.getItem('luvana-enviado'); } catch(e){ return false; } };
 function marcarEnviado(v){ try { v ? localStorage.setItem('luvana-enviado', String(Date.now())) : localStorage.removeItem('luvana-enviado'); } catch(e){} }
-$('waBtn').addEventListener('click', () => { if(Object.keys(cart).length) marcarEnviado(true); });
+// Enviar: valida datos, guarda el pedido con código y abre WhatsApp.
+function errCarrito(t, campo){ $('cErr').textContent = t; $('cErr').hidden = !t; ['cNombre','cCel'].forEach(id => $(id).setAttribute('aria-invalid', id === campo)); if(campo) $(campo).focus(); }
+$('waBtn').addEventListener('click', async e => {
+  e.preventDefault();
+  if(!Object.keys(cart).length) return;
+  const nom = $('cNombre').value.trim(), cel = celLimpio();
+  if(nom.length < 2) return errCarrito('Escribe tu nombre para enviar el pedido.', 'cNombre');
+  if(!/^3\d{9}$/.test(cel)) return errCarrito('Escribe tu celular de 10 dígitos (empieza por 3).', 'cCel');
+  errCarrito('');
+  const num = String((window.LUVANA_CONFIG||{}).whatsapp||'').replace(/\D/g,'');
+  const w = window.open('about:blank', '_blank');   // se abre ya, para que el celular no la bloquee
+  const ir = url => { if(w && !w.closed) w.location.href = url; else location.href = url; };
+  const btn = $('waBtn'); btn.setAttribute('aria-busy', 'true');
+  let codigo = null;
+  const items = Object.keys(cart).map(k => ({ p:byKey(k), q:cart[k] })).filter(x => x.p && x.p.id).map(x => ({ producto_id:x.p.id, cantidad:x.q }));
+  if(window.sbCat && items.length === Object.keys(cart).length){
+    try {
+      const { data, error } = await window.sbCat.rpc('crear_pedido', { items, cliente:nom, celular:cel, nota:$('cNota').value.trim() || null });
+      if(error){
+        const m = error.message || '';
+        if(/celular|nombre|producto|Cantidad|muchos|varios|quedan|agotó/i.test(m)){ btn.removeAttribute('aria-busy'); if(w) w.close(); return errCarrito(m.replace(/^.*?:\s*/, ''), /celular/i.test(m) ? 'cCel' : null); }
+      } else codigo = data;
+    } catch(_){ /* sin conexión: se envía igual, sin código */ }
+  }
+  btn.removeAttribute('aria-busy');
+  marcarEnviado(true);
+  try { localStorage.setItem('luvana-cCel', $('cCel').value); } catch(_){}
+  ir('https://wa.me/' + num + '?text=' + encodeURIComponent(msg(codigo)));
+});
 $('confSi').onclick = () => { marcarEnviado(false); cart = {}; guardarCart(); try { localStorage.removeItem('luvana-cNota'); } catch(e){} $('cNota').value = ''; graciasPedido = true; render(); renderBar(); };
 $('confNo').onclick = () => { marcarEnviado(false); renderBar(); };
 function preguntarSiEnvio(){ if(pedidoEnviado() && Object.keys(cart).length){ if($('cart').classList.contains('open')) renderBar(); else abrirCarrito(); } }
@@ -434,8 +471,8 @@ function cerrarCarrito(){ graciasPedido = false; $('cart').classList.remove('ope
 $('cartBtn').onclick = abrirCarrito; $('verCarrito').onclick = abrirCarrito;
 $('cartClose').onclick = cerrarCarrito; $('cartBg').onclick = cerrarCarrito; $('seguir').onclick = cerrarCarrito;
 $('vaciar').onclick = () => { if(!confirm('¿Vaciar el carrito?')) return; cart = {}; guardarCart(); render(); renderBar(); };
-['cNombre','cNota'].forEach(id => $(id).addEventListener('input', () => { actualizarWa(); try { localStorage.setItem('luvana-'+id, $(id).value); } catch(e){} }));
-try { $('cNombre').value = localStorage.getItem('luvana-cNombre') || ''; } catch(e){}
+['cNombre','cCel','cNota'].forEach(id => $(id).addEventListener('input', () => { if(!$('cErr').hidden && (id === 'cNombre' || id === 'cCel')) errCarrito(''); actualizarWa(); try { localStorage.setItem('luvana-'+id, $(id).value); } catch(e){} }));
+try { $('cNombre').value = localStorage.getItem('luvana-cNombre') || ''; $('cCel').value = localStorage.getItem('luvana-cCel') || ''; } catch(e){}
 document.addEventListener('keydown', e => { if(e.key==='Escape' && $('cart').classList.contains('open')) cerrarCarrito(); });
 $('q').oninput = render;
 // ---------- galería de fotos (hasta 3 por producto)
@@ -522,7 +559,7 @@ start();
   const cfg = window.LUVANA_CONFIG || {};
   if(!cfg.url || !cfg.anonKey || !window.supabase) return;
   try {
-    const sb = window.supabase.createClient(cfg.url, cfg.anonKey);
+    const sb = window.supabase.createClient(cfg.url, cfg.anonKey); window.sbCat = sb;
     const { data, error } = await sb.from('productos_publicos').select('*').order('nombre');
     if(error || !data || !data.length) return;
     P = data.map(r => ({ id:r.id, n:r.nombre, p:r.precio, u:r.stock, m:r.marca||'', cat:r.categoria, f:r.foto, fx:r.fotos_extra||[], nuevo:!!r.nuevo, banner:!!r.en_banner }));

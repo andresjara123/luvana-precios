@@ -81,6 +81,17 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .bar{display:grid;grid-template-columns:110px 1fr 100px;gap:8px;align-items:center;font-size:13px}
 .bar .t{height:18px;background:var(--blush);border-radius:9px;overflow:hidden}
 .bar .t i{display:block;height:100%;background:var(--gold);border-radius:9px}
+#pLista{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.pe{border-left:4px solid var(--line)}
+.pe.e-sin{border-left-color:#C9B8B0}.pe.e-pen{border-left-color:var(--gold)}.pe.e-pag{border-left-color:#1F7A4D}.pe.e-ent{border-left-color:var(--ink)}
+.pe .cod{font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:600;margin-right:6px}
+.pe .its{margin:8px 0 0;padding:0;list-style:none;font-size:14px}
+.pe .its li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.pe .its li:last-child{border-bottom:0}
+.pe .tot{display:flex;justify-content:space-between;font-weight:700;margin-top:6px}
+.pe .warn{color:var(--bad);font-size:12px;font-weight:600}
+.pe .qty{width:64px;min-height:34px;padding:0 8px}
+.pill.e-sin{background:#E9DFDA;color:var(--ink)}.pill.e-pen{background:var(--gold);color:#fff}.pill.e-pag{background:#1F7A4D;color:#fff}.pill.e-ent{background:var(--ink);color:#FBE2C8}.pill.e-can{background:#fff;color:#6B5A55;border:1px solid var(--line)}
 .pill{display:inline-block;font-size:11px;font-weight:600;padding:3px 10px;border-radius:12px;background:var(--ink);color:#FBE2C8}
 .pill.red{background:var(--bad);color:#fff}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
@@ -142,6 +153,7 @@ a.btn.wa{background:#1F7A4D;border-color:#1F7A4D;color:#fff}
   </div>
   <nav id="tabs" class="hidden" role="tablist" aria-label="Secciones">
     <button type="button" role="tab" data-tab="vender" aria-selected="true">Vender</button>
+    <button type="button" role="tab" data-tab="pedidos" aria-selected="false" id="tabPedidos">Pedidos</button>
     <button type="button" role="tab" data-tab="cotizar" aria-selected="false">Cotizar</button>
     <button type="button" role="tab" data-tab="dashboard" aria-selected="false">Dashboard</button>
     <button type="button" role="tab" data-tab="ventas" aria-selected="false">Ventas</button>
@@ -272,6 +284,21 @@ a.btn.wa{background:#1F7A4D;border-color:#1F7A4D;color:#fff}
   </section>
 
   <!-- NOTAS DE CLIENTAS -->
+  <section id="tab-pedidos" class="sec hidden">
+    <div id="pSinSql" class="card hidden" style="background:var(--blush)"><b>Falta un paso en Supabase:</b> ejecuta <code>supabase/pedidos.sql</code> en el SQL Editor para activar los pedidos del catálogo.</div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div><h2 style="margin:0">Pedidos del catálogo</h2><p class="muted" style="margin:4px 0 0">Cuando te llegue un WhatsApp con un código (#1024), búscalo aquí.</p></div>
+        <button class="btn" type="button" id="pRefrescar">Actualizar</button>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <label style="flex:2 1 200px">Buscar<input id="pBuscar" placeholder="Código, nombre o celular"></label>
+        <label style="flex:1 1 160px">Mostrar<select id="pFiltro"><option value="activos" selected>Por atender</option><option value="todos">Todos</option><option>Sin confirmar</option><option>Pendiente</option><option>Pagado</option><option>Entregado</option><option>Cancelado</option></select></label>
+      </div>
+      <p class="muted" style="font-size:12.5px;margin:10px 0 0"><b>Sin confirmar:</b> la clienta tocó enviar, pero aún no ves su WhatsApp (se borran solos a los 3 días) · <b>Pendiente:</b> llegó el WhatsApp · <b>Pagado:</b> se registró la venta y se descontó el inventario.</p>
+    </div>
+    <div id="pLista" class="ventas-list"></div>
+  </section>
   <section id="tab-notas" class="sec hidden">
     <div id="nSinSql" class="card hidden" style="background:var(--blush)"><b>Falta un paso en Supabase:</b> ejecuta <code>supabase/notas.sql</code> en el SQL Editor para activar las notas.</div>
     <div class="grid2">
@@ -986,7 +1013,7 @@ async function abrir(t){
   tab = t;
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab===t));
   const activo = document.querySelector('#tabs button[data-tab="' + t + '"]'); if(activo) activo.scrollIntoView({ block:'nearest', inline:'nearest' });
-  ['vender','cotizar','dashboard','ventas','inventario','mercancia','gastos','notas'].forEach(x => show('tab-'+x, x===t));
+  ['vender','pedidos','cotizar','dashboard','ventas','inventario','mercancia','gastos','notas'].forEach(x => show('tab-'+x, x===t));
   if(t==='vender'){ await cargarProductos(); renderVender(); renderCart(); }
   if(t==='cotizar'){ await cargarProductos(); renderCotizarLista(); renderCot(); }
   if(t==='dashboard') await renderDashboard();
@@ -995,7 +1022,116 @@ async function abrir(t){
   if(t==='mercancia') await renderMercancia();
   if(t==='gastos') await renderGastos();
   if(t==='notas') await renderNotas();
+  if(t==='pedidos') await renderPedidos();
 }
+// ---------- PEDIDOS DEL CATÁLOGO (con código #1001…)
+let pedidos = [];
+const CLASE_E = { 'Sin confirmar':'e-sin', 'Pendiente':'e-pen', 'Pagado':'e-pag', 'Entregado':'e-ent', 'Cancelado':'e-can' };
+const celFmt = c => String(c||'').replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3');
+async function cargarPedidos(){
+  const { data, error } = await sb.from('pedidos').select('*').order('creado', { ascending:false }).limit(300);
+  if(error) return { error };
+  pedidos = data; return { data };
+}
+function contarPedidos(){
+  const n = pedidos.filter(p => p.estado === 'Sin confirmar' || p.estado === 'Pendiente').length;
+  $('tabPedidos').innerHTML = 'Pedidos' + (n ? ' <span class="n">' + n + '</span>' : '');
+  $('tabPedidos').setAttribute('aria-label', n ? 'Pedidos, ' + n + ' por atender' : 'Pedidos');
+}
+function msgPedido(p){
+  const nom = p.cliente.split(' ')[0];
+  if(p.estado === 'Pagado') return '¡Gracias ' + nom + '! 💕 Recibimos el pago de tu pedido #' + p.codigo + '. Te avisamos cuando vaya en camino.';
+  if(p.estado === 'Entregado') return 'Hola ' + nom + ', ¿cómo te fue con tu pedido #' + p.codigo + '? Gracias por comprar en LUVANA Beauty & Care 💕';
+  return 'Hola ' + nom + ', recibimos tu pedido #' + p.codigo + ' 💕\n\n'
+    + p.items.map(i => '• ' + i.nombre + (i.cantidad > 1 ? ' x' + i.cantidad : '') + ' — ' + fmt(i.precio * i.cantidad)).join('\n')
+    + '\n\nTotal: ' + fmt(p.total) + '\n\nPuedes pagar por Nequi 318 705 0354 o llave Bancolombia @3187050354 y enviarnos el comprobante por aquí.';
+}
+async function cambiarEstado(p, estado){
+  const { error } = await sb.from('pedidos').update({ estado, actualizado:new Date().toISOString() }).eq('id', p.id);
+  if(error) return toast(error.message, true);
+  toast('Pedido #' + p.codigo + ': ' + estado); renderPedidos();
+}
+async function renderPedidos(){
+  const [r] = await Promise.all([cargarPedidos(), cargarProductos()]);
+  show('pSinSql', !!r.error);
+  const el = $('pLista');
+  if(r.error){ el.innerHTML = '<p class="muted">' + esc(r.error.message) + '</p>'; return; }
+  contarPedidos();
+  const f = $('pFiltro').value, q = norm($('pBuscar').value.trim().replace(/^#/, ''));
+  const lista = pedidos.filter(p => (f === 'todos' || (f === 'activos' ? ['Sin confirmar','Pendiente','Pagado'].includes(p.estado) : p.estado === f))
+    && (!q || norm(p.codigo + ' ' + p.cliente + ' ' + p.celular + ' ' + (p.nota||'')).includes(q)));
+  if(!lista.length){ el.innerHTML = '<div class="card"><p class="muted" style="margin:0">' + (pedidos.length ? 'No hay pedidos para mostrar con este filtro.' : 'Aún no han llegado pedidos desde el catálogo.') + '</p></div>'; return; }
+  el.innerHTML = '';
+  lista.forEach(p => {
+    const d = document.createElement('div'); d.className = 'venta pe ' + (CLASE_E[p.estado] || '') + (p.estado === 'Cancelado' ? ' anulada' : '');
+    const fd = new Date(p.creado), fecha = isNaN(fd) ? '' : fd.toLocaleString('es-CO', { day:'2-digit', month:'short', hour:'numeric', minute:'2-digit' });
+    const abierto = p.estado === 'Sin confirmar' || p.estado === 'Pendiente';
+    const items = p.items.map((i, k) => {
+      const prod = productos.find(x => x.id === i.producto_id), falta = abierto && prod && prod.stock < i.cantidad;
+      return '<li><span>' + esc(i.nombre) + (i.marca ? ' <span class="muted">(' + esc(i.marca) + ')</span>' : '') + ' x' + i.cantidad
+        + (falta ? ' <span class="warn">· ' + (prod.stock ? 'solo hay ' + prod.stock : 'agotado') + '</span>' : '') + '</span><span>' + fmt(i.precio * i.cantidad) + '</span></li>';
+    }).join('');
+    d.innerHTML = '<div class="h"><span><span class="cod">#' + p.codigo + '</span><span class="pill ' + (CLASE_E[p.estado]||'') + '">' + esc(p.estado) + '</span></span><span class="muted">' + esc(fecha) + '</span></div>'
+      + '<div style="font-size:14px;margin-top:4px"><b>' + esc(p.cliente) + '</b> · ' + esc(celFmt(p.celular)) + '</div>'
+      + (p.nota ? '<p class="muted" style="margin:4px 0 0">📝 ' + esc(p.nota) + '</p>' : '')
+      + '<ul class="its">' + items + '</ul><div class="tot"><span>Total</span><span>' + fmt(p.total) + '</span></div>'
+      + '<div class="row acts" style="margin-top:10px;align-items:center"></div>';
+    const acts = d.querySelector('.acts');
+    const boton = (txt, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small' + (cls ? ' ' + cls : ''); b.textContent = txt; b.onclick = fn; acts.appendChild(b); return b; };
+    if(p.estado === 'Sin confirmar') boton('✓ Llegó el WhatsApp', 'dark', () => cambiarEstado(p, 'Pendiente'));
+    if(abierto){
+      const sel = document.createElement('select'); sel.setAttribute('aria-label', 'Método de pago'); sel.style.maxWidth = '160px';
+      sel.innerHTML = ['Nequi','Transferencia','Efectivo','Daviplata','Tarjeta','Otro'].map(m => '<option>' + m + '</option>').join('');
+      acts.appendChild(sel);
+      const pb = boton('Marcar pagado', p.estado === 'Pendiente' ? 'dark' : '', async () => {
+        if(!confirm('¿Registrar el pedido #' + p.codigo + ' como venta (' + sel.value + ', ' + fmt(p.total) + ')? Se descuenta del inventario.')) return;
+        pb.disabled = true;
+        const { error } = await sb.rpc('pedido_pagado', { p_id:p.id, p_metodo:sel.value });
+        pb.disabled = false;
+        if(error) return toast(error.message, true);
+        toast('Pedido #' + p.codigo + ' pagado: venta registrada'); renderPedidos();
+      });
+    }
+    if(p.estado === 'Pagado') boton('Marcar entregado', 'dark', () => cambiarEstado(p, 'Entregado'));
+    if(p.estado !== 'Cancelado'){
+      const wa = document.createElement('a'); wa.className = 'btn small wa'; wa.target = '_blank'; wa.rel = 'noopener'; wa.textContent = 'Escribirle';
+      wa.href = 'https://wa.me/57' + p.celular + '?text=' + encodeURIComponent(msgPedido(p)); acts.appendChild(wa);
+    }
+    if(abierto){
+      boton('Editar', '', () => editarPedido(d, p));
+      boton('Cancelar', '', () => { if(confirm('¿Cancelar el pedido #' + p.codigo + '?')) cambiarEstado(p, 'Cancelado'); });
+    }
+    if(p.estado === 'Cancelado') boton('Eliminar', '', async () => {
+      if(!confirm('¿Eliminar el pedido #' + p.codigo + '? No se puede deshacer.')) return;
+      const { error } = await sb.from('pedidos').delete().eq('id', p.id);
+      if(error) return toast(error.message, true); toast('Pedido eliminado'); renderPedidos();
+    });
+    if(p.estado === 'Pagado' || p.estado === 'Entregado') { const s = document.createElement('span'); s.className = 'muted'; s.style.fontSize = '12.5px'; s.textContent = 'Venta registrada'; acts.appendChild(s); }
+    el.appendChild(d);
+  });
+}
+function editarPedido(card, p){
+  const ul = card.querySelector('.its'), acts = card.querySelector('.acts');
+  const its = p.items.map(i => ({ ...i }));
+  ul.innerHTML = its.map((i, k) => '<li><span>' + esc(i.nombre) + '</span><span style="display:flex;gap:6px;align-items:center"><input class="qty" type="number" min="0" step="1" value="' + i.cantidad + '" aria-label="Cantidad de ' + esc(i.nombre) + '" data-k="' + k + '"> <span class="muted" style="font-size:12px">0 = quitar</span></span></li>').join('');
+  acts.innerHTML = '';
+  const g = document.createElement('button'); g.type = 'button'; g.className = 'btn small dark'; g.textContent = 'Guardar cambios';
+  const c = document.createElement('button'); c.type = 'button'; c.className = 'btn small'; c.textContent = 'Cancelar';
+  acts.append(g, c);
+  c.onclick = () => renderPedidos();
+  g.onclick = async () => {
+    ul.querySelectorAll('input').forEach(inp => { its[+inp.dataset.k].cantidad = Math.max(0, parseInt(inp.value, 10) || 0); });
+    const nuevos = its.filter(i => i.cantidad > 0);
+    if(!nuevos.length) return toast('El pedido quedaría vacío. Usa Cancelar pedido.', true);
+    nuevos.forEach(i => { const prod = productos.find(x => x.id === i.producto_id); if(prod) i.precio = prod.precio; });
+    const total = nuevos.reduce((a, i) => a + i.precio * i.cantidad, 0);
+    const { error } = await sb.from('pedidos').update({ items:nuevos, total, actualizado:new Date().toISOString() }).eq('id', p.id);
+    if(error) return toast(error.message, true);
+    toast('Pedido #' + p.codigo + ' actualizado'); renderPedidos();
+  };
+}
+$('pFiltro').onchange = renderPedidos; $('pBuscar').oninput = renderPedidos; $('pRefrescar').onclick = renderPedidos;
+
 // ---------- MERCANCÍA: entradas, pedido al proveedor e historial
 let entrada = {}; // producto_id -> { cantidad, costo }
 let pedidoCant = {}; // producto_id -> cantidad editada a mano
@@ -1332,7 +1468,8 @@ async function descargarRespaldo(){
       todo('ventas', '*', 'id'),
       todo('venta_items', '*', 'id')
     ]);
-    let ent = [], entItems = [], gas = [], sol = [];
+    let ent = [], entItems = [], gas = [], sol = [], ped = [];
+    try { ped = await todo('pedidos', '*', 'id'); } catch(_){ /* aún sin pedidos.sql */ }
     try { sol = await todo('solicitudes', '*', 'id'); } catch(_){ /* aún sin notas.sql */ }
     try { gas = await todo('gastos', '*', 'id'); } catch(_){ /* aún sin gastos.sql */ }
     try { [ent, entItems] = await Promise.all([todo('entradas', '*', 'id'), todo('entrada_items', '*', 'id')]); } catch(_){ /* aún sin mercancia.sql */ }
@@ -1345,6 +1482,7 @@ async function descargarRespaldo(){
     add(hojaProd, 'Productos', [6,42,18,20,20,10,10,10,8,12,8,40,18]);
     add(hojaVentas, 'Ventas', [8,18,24,16,10,10,10,8,40]);
     add(hojaItems, 'Detalle de ventas', [8,10,42,10,14,14,12,12]);
+    add(ped.map(p => ({ 'Pedido #':p.codigo, 'Fecha':fecha(p.creado), 'Clienta':p.cliente, 'Celular':p.celular, 'Productos':(p.items||[]).map(i => i.nombre + ' x' + i.cantidad).join(' · '), 'Total':p.total, 'Estado':p.estado, 'Venta #':p.venta_id ?? '', 'Nota':p.nota||'' })), 'Pedidos del catálogo', [9,18,20,14,60,12,14,8,36]);
     add(sol.map(s => ({ 'Nota #':s.id, 'Fecha':fecha(s.creado), 'Clienta':s.cliente||'', 'Celular':s.celular||'', 'Producto':s.producto, 'Cantidad':s.cantidad, 'Nota':s.nota||'', 'Estado':s.estado })), 'Notas de clientas', [8,18,20,14,36,10,36,18]);
     add(gas.map(g => ({ 'Gasto #':g.id, 'Fecha':g.fecha, 'Categoría':g.categoria, 'Descripción':g.descripcion||'', 'Valor':g.valor })), 'Gastos', [8,12,22,40,12]);
     add(ent.map(e => ({ 'Entrada #':e.id, 'Fecha':fecha(e.fecha), 'Proveedor':e.proveedor||'', 'Total invertido':e.total_costo, 'Anulada':e.anulada?'Sí':'No', 'Notas':e.notas||'' })), 'Entradas', [9,18,24,14,8,40]);
@@ -1362,13 +1500,14 @@ async function descargarRespaldo(){
 }
 
 async function entrar(session){
-  if(!session){ show('login', true); show('tabs', false); show('who', false); show('respaldoAviso', false); ['vender','cotizar','dashboard','ventas','inventario','mercancia','gastos','notas'].forEach(x => show('tab-'+x, false)); return; }
+  if(!session){ show('login', true); show('tabs', false); show('who', false); show('respaldoAviso', false); ['vender','pedidos','cotizar','dashboard','ventas','inventario','mercancia','gastos','notas'].forEach(x => show('tab-'+x, false)); return; }
   const { data: admin } = await sb.rpc('es_admin');
   if(!admin){ $('loginErr').textContent = 'Este correo no está autorizado como administradora (revisa la tabla admins).'; await sb.auth.signOut(); return; }
   show('login', false); show('tabs', true); show('who', true);
   $('whoEmail').textContent = session.user.email; $('cuentaAv').textContent = (session.user.email || 'L').charAt(0);
   avisoRespaldo();
   cargarNotas().then(r => { if(!r.error) contarAbiertas(); });
+  cargarPedidos().then(r => { if(!r.error) contarPedidos(); });
   abrir(tab);
 }
 

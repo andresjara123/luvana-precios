@@ -8,6 +8,7 @@
 - `supabase/nuevos.sql` — etiqueta "Nuevo" en el catálogo: cada producto agregado sale de primero durante 7 días (se puede marcar/quitar en *Inventario → Editar*).
 - `supabase/masfotos.sql` — hasta 3 fotos por producto (galería en el catálogo; se suben en *Inventario → Editar*). Incluye lo de nuevos.sql.
 - `supabase/banner.sql` — elegir desde *Inventario → Editar* hasta 3 productos para el banner del inicio. Incluye nuevos.sql y masfotos.sql.
+- `supabase/pedidos.sql` — pedidos del catálogo con código (#1001…): el carrito pide nombre y celular, /admin → Pedidos (Sin confirmar → Pendiente → Pagado/venta → Entregado). Página `privacidad.html` (Ley 1581).
 - `supabase/gastos.sql` — gastos del negocio (domicilios, bolsas, publicidad…) para la ganancia neta del dashboard.
 - `supabase/mercancia.sql` — entradas de mercancía, proveedor y unidades mínimas por producto (pedido al proveedor).
 - `supabase/fotos.sql` — carpeta pública de fotos de productos (solo administradoras pueden subir).
