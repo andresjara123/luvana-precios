@@ -4,9 +4,7 @@
   "compatibility_date": "2026-11-01",
   "assets": {
     "directory": ".",
-    "binding": "ASSETS",
-    // El Worker revisa cada visita primero (para redirigir www → sin www); luego entrega la página.
-    "run_worker_first": true
+    "binding": "ASSETS"
   },
   // Una vez al día, 7:23 a. m. hora Colombia (12:23 UTC): mantiene activo Supabase.
   "triggers": {
