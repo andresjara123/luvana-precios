@@ -582,7 +582,7 @@ const celDe = t => { let d = String(t || '').replace(/\D/g, ''); if(/^57\d{10}$/
 function nombreDe(cliente){ const n = String(cliente || '').split('·')[0].trim(); return /\d{6,}/.test(n) ? '' : n.split(/\s+/)[0]; }
 function msgComprobante(v, items){
   const f = new Date(v.fecha || Date.now()), nom = nombreDe(v.cliente);
-  return 'LUVANA Beauty & Care 💕\nComprobante de compra #' + v.id + '\n'
+  return 'LUVANA Beauty & Care 💕\nComprobante de compra #' + v.id + '\n' + (v.pedido ? 'Pedido #' + v.pedido + '\n' : '')
     + f.toLocaleString('es-CO', { day:'numeric', month:'short', year:'numeric', hour:'numeric', minute:'2-digit' }) + '\n\n'
     + items.map(i => '• ' + i.nombre + (i.cantidad > 1 ? ' x' + i.cantidad : '') + ' — ' + fmt(i.precio * i.cantidad)).join('\n')
     + '\n\nTotal: ' + fmt(v.total) + '\nPago: ' + (v.metodo_pago || '') + '\n\n¡Gracias por tu compra' + (nom ? ', ' + nom : '') + '!\nSíguenos en Instagram y TikTok: @luvanabeautycare';
@@ -768,6 +768,11 @@ async function renderVisitas(ventasN){
 // ---------- VENTAS
 async function renderVentas(){
   const ventas = await cargarVentas($('vperiodo').value);
+  const pedDeVenta = {};
+  if(ventas.length){
+    try { const { data } = await sb.from('pedidos').select('codigo,venta_id').in('venta_id', ventas.map(v => v.id)); (data || []).forEach(x => pedDeVenta[x.venta_id] = x.codigo); } catch(_){ /* sin pedidos.sql */ }
+    ventas.forEach(v => { if(!pedDeVenta[v.id]){ const m = /Pedido #(\d+)/.exec(v.notas || ''); if(m) pedDeVenta[v.id] = m[1]; } v.pedido = pedDeVenta[v.id] || null; });
+  }
   const el = $('ventasList');
   if(!ventas.length){ el.innerHTML = '<p class="muted">No hay ventas en este periodo.</p>'; return; }
   el.innerHTML = '';
@@ -1141,7 +1146,7 @@ async function renderPedidos(){
     if(p.estado === 'Pagado') boton('Marcar entregado', 'dark', () => cambiarEstado(p, 'Entregado'));
     if((p.estado === 'Pagado' || p.estado === 'Entregado') && p.venta_id){
       const vv = ventasPed[p.venta_id] || { id:p.venta_id, fecha:p.actualizado, metodo_pago:'', total:p.total };
-      acts.appendChild(botonComprobante({ ...vv, cliente:p.cliente, celular:p.celular }, p.items.map(i => ({ nombre:i.nombre, cantidad:i.cantidad, precio:i.precio }))));
+      acts.appendChild(botonComprobante({ ...vv, cliente:p.cliente, celular:p.celular, pedido:p.codigo }, p.items.map(i => ({ nombre:i.nombre, cantidad:i.cantidad, precio:i.precio }))));
     }
     if(p.estado === 'Sin confirmar' || p.estado === 'Pendiente'){
       const wa = document.createElement('a'); wa.className = 'btn small wa'; wa.target = '_blank'; wa.rel = 'noopener'; wa.textContent = 'Escribirle';
