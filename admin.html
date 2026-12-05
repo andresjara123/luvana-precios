@@ -92,6 +92,10 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .pe .warn{color:var(--bad);font-size:12px;font-weight:600}
 .pe .qty{width:64px;min-height:34px;padding:0 8px}
 .pill.e-sin{background:#E9DFDA;color:var(--ink)}.pill.e-pen{background:var(--gold);color:#fff}.pill.e-pag{background:#1F7A4D;color:#fff}.pill.e-ent{background:var(--ink);color:#FBE2C8}.pill.e-can{background:#fff;color:#6B5A55;border:1px solid var(--line)}
+.comp{margin-top:12px;background:var(--blush);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.comp[hidden]{display:none}
+.comp b{font-size:14px}
+.comp .btn{align-self:flex-start}
 .pill{display:inline-block;font-size:11px;font-weight:600;padding:3px 10px;border-radius:12px;background:var(--ink);color:#FBE2C8}
 .pill.red{background:var(--bad);color:#fff}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
@@ -196,11 +200,15 @@ a.btn.wa{background:#1F7A4D;border-color:#1F7A4D;color:#fff}
               <option>Efectivo</option><option>Nequi</option><option>Daviplata</option><option>Transferencia</option><option>Tarjeta</option><option>Otro</option>
             </select>
           </label>
-          <label>Cliente (opcional)<input id="cliente" placeholder="Nombre o celular"></label>
+          <div class="row">
+            <label style="flex:1 1 150px">Clienta (opcional)<input id="cliente" placeholder="Nombre"></label>
+            <label style="flex:1 1 150px">Celular (opcional)<input id="vCel" type="tel" inputmode="numeric" placeholder="300 123 4567" maxlength="14"></label>
+          </div>
           <label>Notas (opcional)<textarea id="notas"></textarea></label>
           <button class="btn dark" id="registrar" type="button">Registrar venta</button>
           <button class="btn" id="vaciar" type="button">Vaciar</button>
         </div>
+        <div id="compBox" class="comp" hidden></div>
       </div>
     </div>
   </section>
@@ -528,7 +536,7 @@ function renderVender(){
     const b = document.createElement('button'); b.type='button'; b.className='prow'; b.disabled = libre<=0;
     b.innerHTML = thumbHtml(p) + '<div><div class="pn">'+esc(p.nombre)+'</div><div class="pm">'+esc(p.marca||'')+' · '+(libre<=0?'<span class="pill red">Agotado</span>':libre+' disponibles')+'</div></div><div class="pp">'+fmt(p.precio)+'</div>';
     b.setAttribute('aria-label','Agregar '+p.nombre+' a la venta');
-    b.onclick = () => { cart[p.id]=(cart[p.id]||0)+1; renderVender(); renderCart(); };
+    b.onclick = () => { $('compBox').hidden = true; cart[p.id]=(cart[p.id]||0)+1; renderVender(); renderCart(); };
     list.appendChild(b);
   });
 }
@@ -551,12 +559,43 @@ function renderCart(){
 async function registrar(){
   const items = Object.entries(cart).map(([id,q]) => ({ producto_id:Number(id), cantidad:q }));
   if(!items.length) return;
+  const cel = celDe($('vCel').value);
+  if($('vCel').value.trim() && !cel){ $('vCel').focus(); return toast('El celular debe tener 10 dígitos y empezar por 3', true); }
+  const detalle = items.map(i => { const p = productos.find(x => x.id === i.producto_id); return { nombre:p ? p.nombre : '', cantidad:i.cantidad, precio:p ? p.precio : 0 }; });
+  const metodo = $('metodo').value, cliente = $('cliente').value.trim();
   $('registrar').disabled = true;
-  const { data, error } = await sb.rpc('registrar_venta', { items, metodo_pago:$('metodo').value, cliente:$('cliente').value.trim(), notas:$('notas').value.trim() });
+  const { data, error } = await sb.rpc('registrar_venta', { items, metodo_pago:metodo, cliente, notas:$('notas').value.trim() });
   if(error){ toast(error.message, true); $('registrar').disabled=false; return; }
+  if(cel){ await sb.from('ventas').update({ celular:cel }).eq('id', data); } // si falta comprobantes.sql, se ignora
   toast('Venta #'+data+' registrada');
-  cart = {}; $('cliente').value=''; $('notas').value='';
+  const v = { id:data, fecha:new Date().toISOString(), cliente, celular:cel, metodo_pago:metodo, total:detalle.reduce((s,i) => s + i.precio*i.cantidad, 0) };
+  const box = $('compBox'); box.innerHTML = '<b>Venta #' + data + ' registrada · ' + fmt(v.total) + '</b>';
+  box.appendChild(botonComprobante(v, detalle, 'Enviar comprobante por WhatsApp'));
+  if(!cel){ const p = document.createElement('span'); p.className = 'muted'; p.style.fontSize = '12.5px'; p.textContent = 'Sin celular: al abrir WhatsApp escoges el chat de la clienta.'; box.appendChild(p); }
+  box.hidden = false;
+  cart = {}; $('cliente').value=''; $('vCel').value=''; $('notas').value='';
   await cargarProductos(); renderVender(); renderCart();
+}
+
+// ---------- COMPROBANTE DE VENTA POR WHATSAPP
+const celDe = t => { let d = String(t || '').replace(/\D/g, ''); if(/^57\d{10}$/.test(d)) d = d.slice(2); return /^3\d{9}$/.test(d) ? d : ''; };
+function nombreDe(cliente){ const n = String(cliente || '').split('·')[0].trim(); return /\d{6,}/.test(n) ? '' : n.split(/\s+/)[0]; }
+function msgComprobante(v, items){
+  const f = new Date(v.fecha || Date.now()), nom = nombreDe(v.cliente);
+  return 'LUVANA Beauty & Care 💕\nComprobante de compra #' + v.id + '\n'
+    + f.toLocaleString('es-CO', { day:'numeric', month:'short', year:'numeric', hour:'numeric', minute:'2-digit' }) + '\n\n'
+    + items.map(i => '• ' + i.nombre + (i.cantidad > 1 ? ' x' + i.cantidad : '') + ' — ' + fmt(i.precio * i.cantidad)).join('\n')
+    + '\n\nTotal: ' + fmt(v.total) + '\nPago: ' + (v.metodo_pago || '') + '\n\n¡Gracias por tu compra' + (nom ? ', ' + nom : '') + '!\nSíguenos en Instagram y TikTok: @luvanabeautycare';
+}
+function linkComprobante(v, items, cel){
+  const c = celDe(cel || v.celular) || celDe(v.cliente);
+  return (c ? 'https://wa.me/57' + c : 'https://wa.me/') + '?text=' + encodeURIComponent(msgComprobante(v, items));
+}
+function botonComprobante(v, items, texto){
+  const a = document.createElement('a'); a.className = 'btn small wa'; a.target = '_blank'; a.rel = 'noopener';
+  a.textContent = texto || 'Enviar comprobante'; a.href = linkComprobante(v, items);
+  if(!celDe(v.celular) && !celDe(v.cliente)) a.title = 'Sin celular guardado: WhatsApp te deja escoger el chat';
+  return a;
 }
 
 // ---------- COTIZAR (mensajes de cotización, con control de stock y ganancia)
@@ -740,14 +779,17 @@ async function renderVentas(){
       + '<div class="nota"></div>';
     pintarNota(d.querySelector('.nota'), v);
     if(!v.anulada){
-      const b = document.createElement('button'); b.type='button'; b.className='btn small'; b.style.marginTop='8px'; b.textContent='Anular venta';
+      const fila = document.createElement('div'); fila.className = 'row'; fila.style.marginTop = '8px';
+      fila.appendChild(botonComprobante(v, v.venta_items.map(i => ({ nombre:i.nombre, cantidad:i.cantidad, precio:i.precio_unit })), celDe(v.celular) || celDe(v.cliente) ? 'Reenviar comprobante' : 'Enviar comprobante'));
+      d.appendChild(fila);
+      const b = document.createElement('button'); b.type='button'; b.className='btn small'; b.textContent='Anular venta';
       b.onclick = async () => {
         if(!confirm('¿Anular la venta #'+v.id+'? Las unidades vuelven al inventario.')) return;
         const { error } = await sb.rpc('anular_venta', { p_venta_id: v.id });
         if(error) return toast(error.message, true);
         toast('Venta #'+v.id+' anulada'); await cargarProductos(); renderVentas();
       };
-      d.appendChild(b);
+      fila.appendChild(b);
     }
     el.appendChild(d);
   });
@@ -1025,7 +1067,7 @@ async function abrir(t){
   if(t==='pedidos') await renderPedidos();
 }
 // ---------- PEDIDOS DEL CATÁLOGO (con código #1001…)
-let pedidos = [];
+let pedidos = [], ventasPed = {};
 const CLASE_E = { 'Sin confirmar':'e-sin', 'Pendiente':'e-pen', 'Pagado':'e-pag', 'Entregado':'e-ent', 'Cancelado':'e-can' };
 const celFmt = c => String(c||'').replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3');
 async function cargarPedidos(){
@@ -1057,6 +1099,9 @@ async function renderPedidos(){
   const el = $('pLista');
   if(r.error){ el.innerHTML = '<p class="muted">' + esc(r.error.message) + '</p>'; return; }
   contarPedidos();
+  ventasPed = {};
+  const ids = pedidos.filter(p => p.venta_id).map(p => p.venta_id);
+  if(ids.length){ const { data:vs } = await sb.from('ventas').select('id,fecha,metodo_pago,total').in('id', ids); (vs || []).forEach(v => ventasPed[v.id] = v); }
   const f = $('pFiltro').value, q = norm($('pBuscar').value.trim().replace(/^#/, ''));
   const lista = pedidos.filter(p => (f === 'todos' || (f === 'activos' ? ['Sin confirmar','Pendiente','Pagado'].includes(p.estado) : p.estado === f))
     && (!q || norm(p.codigo + ' ' + p.cliente + ' ' + p.celular + ' ' + (p.nota||'')).includes(q)));
@@ -1086,14 +1131,19 @@ async function renderPedidos(){
       const pb = boton('Marcar pagado', p.estado === 'Pendiente' ? 'dark' : '', async () => {
         if(!confirm('¿Registrar el pedido #' + p.codigo + ' como venta (' + sel.value + ', ' + fmt(p.total) + ')? Se descuenta del inventario.')) return;
         pb.disabled = true;
-        const { error } = await sb.rpc('pedido_pagado', { p_id:p.id, p_metodo:sel.value });
+        const { data:ventaId, error } = await sb.rpc('pedido_pagado', { p_id:p.id, p_metodo:sel.value });
         pb.disabled = false;
         if(error) return toast(error.message, true);
+        if(ventaId) await sb.from('ventas').update({ celular:p.celular }).eq('id', ventaId);
         toast('Pedido #' + p.codigo + ' pagado: venta registrada'); renderPedidos();
       });
     }
     if(p.estado === 'Pagado') boton('Marcar entregado', 'dark', () => cambiarEstado(p, 'Entregado'));
-    if(p.estado !== 'Cancelado'){
+    if((p.estado === 'Pagado' || p.estado === 'Entregado') && p.venta_id){
+      const vv = ventasPed[p.venta_id] || { id:p.venta_id, fecha:p.actualizado, metodo_pago:'', total:p.total };
+      acts.appendChild(botonComprobante({ ...vv, cliente:p.cliente, celular:p.celular }, p.items.map(i => ({ nombre:i.nombre, cantidad:i.cantidad, precio:i.precio }))));
+    }
+    if(p.estado === 'Sin confirmar' || p.estado === 'Pendiente'){
       const wa = document.createElement('a'); wa.className = 'btn small wa'; wa.target = '_blank'; wa.rel = 'noopener'; wa.textContent = 'Escribirle';
       wa.href = 'https://wa.me/57' + p.celular + '?text=' + encodeURIComponent(msgPedido(p)); acts.appendChild(wa);
     }
@@ -1475,12 +1525,12 @@ async function descargarRespaldo(){
     try { [ent, entItems] = await Promise.all([todo('entradas', '*', 'id'), todo('entrada_items', '*', 'id')]); } catch(_){ /* aún sin mercancia.sql */ }
     const fecha = d => d ? new Date(d).toLocaleString('es-CO', { dateStyle:'short', timeStyle:'short' }) : '';
     const hojaProd = prods.map(p => ({ 'ID':p.id, 'Producto':p.nombre, 'Marca':p.marca||'', 'Categoría':p.categoria, 'Proveedor':p.proveedor||'', 'Precio':p.precio, 'Costo':p.costo, 'Unidades':p.stock, 'Mínimo':p.stock_minimo ?? '', 'Ganancia por unidad':p.precio-p.costo, 'Activo':p.activo?'Sí':'No', 'Foto':p.foto||'', 'Fotos extra':(p.fotos_extra||[]).join(' '), 'Actualizado':fecha(p.actualizado) }));
-    const hojaVentas = ventas.map(v => ({ 'Venta #':v.id, 'Fecha':fecha(v.fecha), 'Cliente':v.cliente||'', 'Método de pago':v.metodo_pago, 'Total':v.total, 'Costo':v.costo_total, 'Ganancia':v.total-v.costo_total, 'Anulada':v.anulada?'Sí':'No', 'Notas':v.notas||'' }));
+    const hojaVentas = ventas.map(v => ({ 'Venta #':v.id, 'Fecha':fecha(v.fecha), 'Cliente':v.cliente||'', 'Celular':v.celular||'', 'Método de pago':v.metodo_pago, 'Total':v.total, 'Costo':v.costo_total, 'Ganancia':v.total-v.costo_total, 'Anulada':v.anulada?'Sí':'No', 'Notas':v.notas||'' }));
     const hojaItems = items.map(i => ({ 'Venta #':i.venta_id, 'ID producto':i.producto_id ?? '', 'Producto':i.nombre, 'Cantidad':i.cantidad, 'Precio unitario':i.precio_unit, 'Costo unitario':i.costo_unit, 'Subtotal':i.cantidad*i.precio_unit, 'Ganancia':i.cantidad*(i.precio_unit-i.costo_unit) }));
     const wb = XLSX.utils.book_new();
     const add = (rows, nombre, anchos) => { const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ 'Sin datos':'' }]); ws['!cols'] = anchos.map(w => ({ wch:w })); XLSX.utils.book_append_sheet(wb, ws, nombre); };
     add(hojaProd, 'Productos', [6,42,18,20,20,10,10,10,8,12,8,40,18]);
-    add(hojaVentas, 'Ventas', [8,18,24,16,10,10,10,8,40]);
+    add(hojaVentas, 'Ventas', [8,18,24,12,16,10,10,10,8,40]);
     add(hojaItems, 'Detalle de ventas', [8,10,42,10,14,14,12,12]);
     add(ped.map(p => ({ 'Pedido #':p.codigo, 'Fecha':fecha(p.creado), 'Clienta':p.cliente, 'Celular':p.celular, 'Productos':(p.items||[]).map(i => i.nombre + ' x' + i.cantidad).join(' · '), 'Total':p.total, 'Estado':p.estado, 'Venta #':p.venta_id ?? '', 'Nota':p.nota||'' })), 'Pedidos del catálogo', [9,18,20,14,60,12,14,8,36]);
     add(sol.map(s => ({ 'Nota #':s.id, 'Fecha':fecha(s.creado), 'Clienta':s.cliente||'', 'Celular':s.celular||'', 'Producto':s.producto, 'Cantidad':s.cantidad, 'Nota':s.nota||'', 'Estado':s.estado })), 'Notas de clientas', [8,18,20,14,36,10,36,18]);
