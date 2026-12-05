@@ -7,6 +7,11 @@
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // www.tiendaluvanabeauty.com → tiendaluvanabeauty.com (una sola dirección)
+    if (url.hostname.startsWith('www.')) {
+      url.hostname = url.hostname.slice(4);
+      return Response.redirect(url.toString(), 301);
+    }
     if (url.pathname === '/api/visitas') return visitas(request, env, url);
     return env.ASSETS.fetch(request);
   },
