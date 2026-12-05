@@ -30,6 +30,8 @@ header{background:var(--pink);padding:8px 16px 0;position:sticky;top:0;z-index:2
 .cuentaBtn{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px 0 6px;border-radius:20px;border:1px solid var(--ink);background:transparent;font:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}
 .cuentaBtn .av{width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--ivory);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;text-transform:uppercase}
 .cuentaMenu{position:absolute;right:0;top:calc(100% + 6px);min-width:240px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 28px rgba(47,40,40,.18);padding:8px;display:flex;flex-direction:column;gap:4px;z-index:30}
+.cuentaMenu .waModo{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#6d5f5f;padding:6px 10px 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.cuentaMenu .waModo select{min-height:38px;font-size:13px}
 .cuentaMenu[hidden]{display:none}
 .cuentaMenu .em{font-size:12px;color:#6d5f5f;padding:6px 10px 8px;border-bottom:1px solid var(--line);margin-bottom:4px;word-break:break-all}
 .cuentaMenu button{min-height:42px;text-align:left;padding:0 10px;border:0;border-radius:10px;background:transparent;font:inherit;font-size:14px;font-weight:600;color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:10px}
@@ -150,6 +152,13 @@ a.btn.wa{background:#1F7A4D;border-color:#1F7A4D;color:#fff}
       <button type="button" class="cuentaBtn" id="cuentaBtn" aria-haspopup="true" aria-expanded="false" aria-controls="cuentaMenu"><span class="av" id="cuentaAv">L</span>Cuenta</button>
       <div class="cuentaMenu" id="cuentaMenu" hidden>
         <div class="em" id="whoEmail"></div>
+        <label class="waModo" id="waModoFila">WhatsApp en este computador
+          <select id="waModo">
+            <option value="app">Aplicación de escritorio</option>
+            <option value="web">WhatsApp Web (una sola pestaña)</option>
+            <option value="link">Enlace normal (pestaña nueva)</option>
+          </select>
+        </label>
         <button type="button" id="respaldo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Descargar respaldo</button>
         <button type="button" id="logout"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg>Salir</button>
       </div>
@@ -576,6 +585,25 @@ async function registrar(){
   cart = {}; $('cliente').value=''; $('vCel').value=''; $('notas').value='';
   await cargarProductos(); renderVender(); renderCart();
 }
+
+// ---------- WhatsApp en el computador: abrir la aplicación o una sola pestaña de WhatsApp Web
+// (evita la pestaña intermedia de wa.me, que además daña emojis como 💕 en el computador)
+const esCelular = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+let waModo = 'app';
+try { waModo = localStorage.getItem('luvana-wa-modo') || 'app'; } catch(_){}
+$('waModo').value = waModo;
+$('waModoFila').hidden = esCelular; if(esCelular) $('waModoFila').style.display = 'none';
+$('waModo').onchange = () => { waModo = $('waModo').value; try { localStorage.setItem('luvana-wa-modo', waModo); } catch(_){} toast(waModo === 'app' ? 'WhatsApp se abrirá en la aplicación' : waModo === 'web' ? 'WhatsApp se abrirá en una sola pestaña de WhatsApp Web' : 'WhatsApp se abrirá con el enlace normal'); };
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a[href^="https://wa.me/"]');
+  if(!a || esCelular || waModo === 'link') return;
+  const u = new URL(a.href), tel = u.pathname.replace(/\D/g, ''), texto = u.searchParams.get('text') || '';
+  const q = (tel ? 'phone=' + tel + '&' : '') + 'text=' + encodeURIComponent(texto);
+  e.preventDefault();
+  if(waModo === 'app') location.href = 'whatsapp://send?' + q;
+  else window.open('https://web.whatsapp.com/send?' + q, 'luvana-whatsapp');
+  a.dispatchEvent(new CustomEvent('wa-enviado', { bubbles:true }));
+}, true);
 
 // ---------- COMPROBANTE DE VENTA POR WHATSAPP
 const celDe = t => { let d = String(t || '').replace(/\D/g, ''); if(/^57\d{10}$/.test(d)) d = d.slice(2); return /^3\d{9}$/.test(d) ? d : ''; };
